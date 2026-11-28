@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+             xmlns:core="clr-namespace:InvoicingApp.Core;assembly=InvoicingApp.Core"
+             x:Class="InvoicingApp.Views.CustomerListView"
+             x:DataType="vm:CustomerListViewModel">
+  <Grid ColumnDefinitions="260,*">
+    <ListBox ItemsSource="{Binding Customers}"
+             SelectedItem="{Binding SelectedCustomer}"
+             Margin="8">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="core:Customer">
+          <StackPanel>
+            <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+            <TextBlock Text="{Binding Email}" Opacity="0.6" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <ScrollViewer Grid.Column="1" Margin="8">
+      <StackPanel Spacing="8">
+        <Button Content="New Customer" Command="{Binding NewCommand}" />
+        <TextBlock Text="Name" />
+        <TextBox Text="{Binding Name}" />
+        <TextBlock Text="Address" />
+        <TextBox Text="{Binding Address}" AcceptsReturn="True" TextWrapping="Wrap" Height="70" />
+        <TextBlock Text="Email" />
+        <TextBox Text="{Binding Email}" />
+        <TextBlock Text="Hourly rate" />
+        <TextBox Text="{Binding HourlyRate}" />
+        <TextBlock Text="Province (auto-checks matching taxes)" />
+        <TextBox Text="{Binding Province}" MaxWidth="120" HorizontalAlignment="Left" />
+        <TextBlock Text="Taxes" />
+        <ItemsControl ItemsSource="{Binding TaxChecks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TaxCheckItem">
+              <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" Margin="0,2" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="Payment terms" />
+        <ComboBox IsEditable="True" Text="{Binding PaymentTerms}" ItemsSource="{Binding PaymentTermsOptions}" MaxWidth="480" HorizontalAlignment="Left" />
+        <CheckBox Content="Active" IsChecked="{Binding IsActive}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save" Command="{Binding SaveCommand}" />
+          <Button Content="Delete" Command="{Binding DeleteCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

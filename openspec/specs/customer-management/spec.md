@@ -1,0 +1,61 @@
+# customer-management Specification
+
+## Purpose
+
+Customer records carrying billing details, per-customer rates, and Canadian tax treatment used by invoice totals.
+
+## Requirements
+### Requirement: Maintain customer billing details
+The system SHALL allow creating, editing, and deactivating customer records with billing name, address, and email. The system SHALL NOT allow deleting a customer that is referenced by any invoice.
+
+#### Scenario: Delete referenced customer
+- **WHEN** the user attempts to delete a customer that appears on an existing invoice
+- **THEN** deletion is refused with an explanatory message
+
+#### Scenario: Deactivate customer
+- **WHEN** the user deactivates a customer
+- **THEN** it is excluded from new-invoice customer selection but its past invoices remain unchanged
+
+### Requirement: Per-customer rate
+Each customer record SHALL have an hourly rate that the system applies as the default unit price when time-based lines are added to that customer's invoice.
+
+#### Scenario: Rate applied to imported time entry
+- **WHEN** a time entry is added to a draft invoice for a customer whose rate is 85.00
+- **THEN** the line's unit price defaults to 85.00 and remains editable
+
+### Requirement: Per-customer tax treatment
+Each customer record SHALL select zero or more taxes from the tax list. Invoice tax totals SHALL apply each selected tax to the invoice subtotal; taxes SHALL NOT compound (no tax on tax).
+
+#### Scenario: Multiple taxes customer invoice totals
+- **WHEN** an invoice is created for a customer selecting GST 5% and PST 7%
+- **THEN** the invoice shows a GST total of 5% and a PST total of 7% of the subtotal, and the grand total is subtotal plus both
+
+#### Scenario: HST customer invoice totals
+- **WHEN** an invoice is created for a customer whose single selected tax is HST 13%
+- **THEN** the invoice shows one tax line totaling 13% of the subtotal
+
+#### Scenario: GST+PST customer invoice totals
+- **WHEN** an invoice is created for a customer selecting GST 5% and PST 7%
+- **THEN** the invoice shows separate GST and PST tax totals
+
+#### Scenario: Customer with no taxes
+- **WHEN** an invoice is created for a customer selecting no taxes
+- **THEN** the invoice shows no tax lines and the grand total equals the subtotal
+
+### Requirement: Per-customer payment terms
+Each customer record SHALL have payment terms, defaulting to "Due on receipt", with common NET options offered (e.g. Net 15, Net 30, Net 60). Invoice exports SHALL use the invoiced customer's payment terms.
+
+#### Scenario: Payment terms on export
+- **WHEN** a finalized invoice is exported for a customer whose payment terms are "Net 30"
+- **THEN** the export shows "Net 30" as the payment terms
+
+### Requirement: Per-customer province
+Each customer record SHALL have an optional province code. Entering a province SHALL automatically check the taxes whose province list contains that code; the resulting selection SHALL remain manually editable. Blank or absent province SHALL leave the tax selection unchanged.
+
+#### Scenario: Province auto-checks taxes
+- **WHEN** the customer's province is set to "BC" and the tax list contains GST with provinces "AB, BC" and PST with provinces "BC"
+- **THEN** both taxes are checked, and the user may still uncheck either or check additional taxes
+
+#### Scenario: Province cleared
+- **WHEN** the customer's province field is cleared
+- **THEN** the tax selection is left unchanged

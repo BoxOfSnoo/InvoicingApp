@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+             xmlns:core="clr-namespace:InvoicingApp.Core;assembly=InvoicingApp.Core"
+             x:Class="InvoicingApp.Views.TaxesView"
+             x:DataType="vm:TaxesViewModel">
+  <Grid ColumnDefinitions="260,*">
+    <ListBox ItemsSource="{Binding Taxes}"
+             SelectedItem="{Binding SelectedTax}"
+             Margin="8">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="core:TaxDefinition">
+          <StackPanel>
+            <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+            <TextBlock Text="{Binding Rate, StringFormat='{}{0:P}'}" Opacity="0.6" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <ScrollViewer Grid.Column="1" Margin="8">
+      <StackPanel Spacing="8" MaxWidth="480" HorizontalAlignment="Left">
+        <Button Content="New Tax" Command="{Binding NewCommand}" HorizontalAlignment="Left" />
+        <TextBlock Text="Name" />
+        <TextBox Text="{Binding Name}" />
+        <TextBlock Text="Rate % (e.g. 13)" />
+        <TextBox x:Name="RateBox" Text="{Binding Rate}" MaxWidth="80" HorizontalAlignment="Left" />
+        <TextBlock Text="Registration number" />
+        <TextBox Text="{Binding Registration}" />
+        <TextBlock Text="Provinces (comma-separated, e.g. AB, MB; blank = never auto-selected)" />
+        <TextBox Text="{Binding Provinces}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save" Command="{Binding SaveCommand}" />
+          <Button Content="Delete" Command="{Binding DeleteCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

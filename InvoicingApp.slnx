@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InvoicingApp.Core/InvoicingApp.Core.csproj" />
+    <Project Path="src/InvoicingApp.Data/InvoicingApp.Data.csproj" />
+    <Project Path="src/InvoicingApp/InvoicingApp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InvoicingApp.Tests/InvoicingApp.Tests.csproj" />
+  </Folder>
+</Solution>

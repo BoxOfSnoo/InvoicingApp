@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+             x:Class="InvoicingApp.Views.ReportsView"
+             x:DataType="vm:ReportsViewModel">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="16,12,16,0" Spacing="10">
+            <TextBlock Text="Reports" FontSize="18" FontWeight="Bold" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="Report:" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Reports}"
+                          SelectedItem="{Binding SelectedReport}"
+                          DisplayMemberBinding="{Binding Title}"
+                          MinWidth="220" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding FilterItems}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReportFilterItem">
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2">
+                            <TextBlock Text="{Binding Descriptor.Label}" VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding Options}"
+                                      SelectedItem="{Binding Value}"
+                                      MinWidth="180"
+                                      IsVisible="{Binding HasOptions}" />
+                            <TextBox Text="{Binding Value}"
+                                     MinWidth="180"
+                                     IsVisible="{Binding !HasOptions}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Content="Run" Command="{Binding RunReportCommand}" />
+                <Button Content="Export PDF" Click="OnExportPdf" />
+                <Button Content="Export Excel" Click="OnExportExcel" />
+                <Button Content="Export CSV" Click="OnExportCsv" />
+            </StackPanel>
+            <TextBlock Text="{Binding StatusText}" Foreground="Green" />
+        </StackPanel>
+        <DataGrid x:Name="Preview"
+                  Margin="16,10,16,16"
+                  ItemsSource="{Binding PreviewRows}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserReorderColumns="False"
+                  GridLinesVisibility="Horizontal" />
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace InvoicingApp.Core.ViewModels;
+
+public partial class SolidtimeEntryItem : ObservableObject
+{
+    public SolidtimeEntry Entry { get; }
+    [ObservableProperty] private bool _isSelected;
+
+    public SolidtimeEntryItem(SolidtimeEntry entry) => Entry = entry;
+}
+
+public partial class SolidtimePickerViewModel : ObservableObject
+{
+    private readonly ISolidtimeConnector _connector;
+    private readonly SolidtimeSettings _settings;
+
+    /// <summary>Fallback unit price when an entry carries no billable rate.</summary>
+    public decimal CustomerRate { get; }
+
+    public ObservableCollection<SolidtimeEntryItem> Entries { get; } = [];
+
+    [ObservableProperty] private string? _statusMessage;
+
+    public SolidtimePickerViewModel(ISolidtimeConnector connector, SolidtimeSettings settings, decimal customerRate)
+    {
+        _connector = connector;
+        _settings = settings;
+        CustomerRate = customerRate;
+        Load();
+    }
+
+    [RelayCommand]
+    public void Load()
+    {
+        Entries.Clear();
+        try
+        {
+            foreach (var entry in _connector.RunScript(_settings))
+                Entries.Add(new SolidtimeEntryItem(entry));
+            StatusMessage = $"{Entries.Count} unbilled entries. Select the ones to add.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Extraction failed: {ex.Message}";
+        }
+    }
+
+    public IReadOnlyList<InvoiceLine> BuildSelectedLines()
+    {
+        var selected = Entries.Where(i => i.IsSelected).Select(i => i.Entry).ToList();
+        return selected.Count == 0 ? [] : SolidtimeProjection.ToLines(selected, CustomerRate);
+    }
+}

@@ -1,0 +1,198 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using InvoicingApp.Core;
+using InvoicingApp.Core.ViewModels;
+using InvoicingApp.Tests.Fakes;
+using Xunit;
+
+namespace InvoicingApp.Tests;
+
+public class SettingsViewModelTests
+{
+    private static (SettingsViewModel Vm, FakeSettingsRepository Repo, FakeSolidtimeConnector Connector) Create()
+    {
+        var repo = new FakeSettingsRepository();
+        var connector = new FakeSolidtimeConnector();
+        var config = new DatabaseConfig(SqliteDatabaseTests.TempDbPath().Replace(".db", "-config.json"));
+        return (new SettingsViewModel(repo, connector, databasePath: "test.db", config), repo, connector);
+    }
+
+    [Fact]
+    public void SwitchDatabase_SavesPointer()
+    {
+        var repo = new FakeSettingsRepository();
+        var connector = new FakeSolidtimeConnector();
+        var config = new DatabaseConfig(SqliteDatabaseTests.TempDbPath().Replace(".db", "-config.json"));
+        var vm = new SettingsViewModel(repo, connector, databasePath: "test.db", config);
+        var newPath = SqliteDatabaseTests.TempDbPath();
+
+        vm.SwitchDatabase(newPath);
+
+        Assert.Equal(newPath, config.Load());
+        Assert.Contains(Path.GetFileName(newPath), vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Save_RoundTripsSolidtimeSettings()
+    {
+        var (vm, repo, _) = Create();
+        vm.Host = "solidtime.local";
+        vm.Port = "5433";
+        vm.Database = "solidtime";
+        vm.User = "app";
+        vm.Password = "secret";
+        vm.Script = "SELECT 1 AS project";
+
+        vm.SaveCommand.Execute(null);
+
+        var stored = repo.Get();
+        Assert.Equal("solidtime.local", stored.SolidtimeHost);
+        Assert.Equal(5433, stored.SolidtimePort);
+        Assert.Equal("secret", stored.SolidtimePassword);
+        Assert.Equal("SELECT 1 AS project", stored.SolidtimeScript);
+        Assert.Equal("Settings saved.", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Save_InvalidPort_Refused()
+    {
+        var (vm, repo, _) = Create();
+        vm.Port = "not-a-port";
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(5432, repo.Get().SolidtimePort);
+        Assert.Contains("Port", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Ctor_BlankScript_UsesDefault()
+    {
+        var (vm, repo, _) = Create();
+        Assert.Equal(SolidtimeDefaults.Script, vm.Script);
+    }
+
+    [Fact]
+    public void TestConnection_Failure_ReportedCleanly()
+    {
+        var (vm, _, connector) = Create();
+        connector.TestError = "password authentication failed";
+        vm.Host = "h"; vm.Database = "d"; vm.User = "u"; vm.Password = "wrong";
+
+        vm.TestConnectionCommand.Execute(null);
+
+        Assert.Contains("password authentication failed", vm.StatusMessage);
+        Assert.StartsWith("Connection failed:", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void TestConnection_Success_PersistsSettingsFirst()
+    {
+        var (vm, repo, connector) = Create();
+        vm.Host = "h"; vm.Database = "d"; vm.User = "u";
+
+        vm.TestConnectionCommand.Execute(null);
+
+        Assert.Equal("Connection succeeded.", vm.StatusMessage);
+        Assert.Equal("h", repo.Get().SolidtimeHost);
+        Assert.Equal("h", connector.LastTested!.Host);
+        Assert.Equal(SolidtimeDefaults.Script, connector.LastTested.Script);
+    }
+}
+
+public class SolidtimePickerViewModelTests
+{
+    private static SolidtimeEntry Entry(string description, decimal hours, decimal? rate) =>
+        new("Website", "Nov 03", hours, description, "01:30", rate);
+
+    private static SolidtimePickerViewModel Create(FakeSolidtimeConnector connector) =>
+        new(connector, new SolidtimeSettings("h", 5432, "d", "u", "p", "SELECT 1"), customerRate: 90m);
+
+    [Fact]
+    public void Load_ListsAllReturnedEntries()
+    {
+        var connector = new FakeSolidtimeConnector();
+        connector.ScriptResult = Enumerable.Range(0, 12)
+            .Select(i => Entry($"task {i}", 1.5m, 85m)).ToList();
+        var vm = Create(connector);
+
+        Assert.Equal(12, vm.Entries.Count);
+        Assert.Contains("12", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Load_QueryError_NoEntriesAddedAndErrorShown()
+    {
+        var connector = new FakeSolidtimeConnector
+        {
+            ScriptError = new System.InvalidOperationException("relation does not exist"),
+        };
+        var vm = Create(connector);
+
+        Assert.Empty(vm.Entries);
+        Assert.Contains("relation does not exist", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void BuildSelectedLines_SingleSummaryLineFromEntries()
+    {
+        var connector = new FakeSolidtimeConnector();
+        connector.ScriptResult =
+        [
+            Entry("Feature A", 4m, 85m),
+            Entry("Feature B", 7.5m, 85m),
+            Entry("Feature C", 0m, null),  // unrated entry falls back to customer rate
+            Entry("Feature D", 1m, 85m),   // not selected
+        ];
+        var vm = Create(connector);
+        vm.Entries[0].IsSelected = true;
+        vm.Entries[1].IsSelected = true;
+        vm.Entries[2].IsSelected = true;
+
+        var lines = vm.BuildSelectedLines();
+
+        // Summary line + one child per selected entry; children roll into the summary.
+        Assert.Equal(4, lines.Count);
+        var summary = lines[0];
+        Assert.Equal("Website", summary.Description);   // single shared project name
+        Assert.Equal(0, summary.Level);
+        Assert.Equal(11.5m, summary.DisplayQuantity);  // sum of hours
+        Assert.Equal(85m, summary.DisplayUnitPrice);   // blended: (4+7.5)×85 / 11.5
+        Assert.Equal(
+        [
+            ("Nov 03 – Feature A (01:30)", 4m, 85m),
+            ("Nov 03 – Feature B (01:30)", 7.5m, 85m),
+            ("Nov 03 – Feature C (01:30)", 0m, 90m),     // unrated entry falls back to customer rate
+        ], lines.Skip(1).Select(l => (l.Description, l.Quantity, l.UnitPrice)));
+        Assert.All(lines.Skip(1), l => Assert.Equal(1, l.Level));
+    }
+
+    [Fact]
+    public void BuildSelectedLines_NoSelection_ReturnsEmpty()
+    {
+        var connector = new FakeSolidtimeConnector();
+        connector.ScriptResult = [Entry("Feature A", 4m, 85m)];
+        var vm = Create(connector);
+
+        Assert.Empty(vm.BuildSelectedLines());
+    }
+
+    [Fact]
+    public void BuildSelectedLines_MixedProjects_LeavesDescriptionBlank()
+    {
+        var connector = new FakeSolidtimeConnector();
+        connector.ScriptResult =
+        [
+            new SolidtimeEntry("Website", "Nov 03", 2m, "A", "01:30", 60m),
+            new SolidtimeEntry("Mobile app", "Nov 04", 3m, "B", "02:00", 60m),
+        ];
+        var vm = Create(connector);
+        vm.Entries[0].IsSelected = true;
+        vm.Entries[1].IsSelected = true;
+
+        var lines = vm.BuildSelectedLines();
+        var summary = lines[0];
+        Assert.Equal("", summary.Description);
+        Assert.Equal(5m, summary.DisplayQuantity);
+        Assert.Equal(60m, summary.DisplayUnitPrice);
+    }
+}

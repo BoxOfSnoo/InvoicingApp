@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+        x:Class="InvoicingApp.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="InvoicingApp">
+    <DockPanel>
+        <ListBox DockPanel.Dock="Left" Width="180" Margin="8"
+                 ItemsSource="{Binding NavItems}"
+                 SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:NavItem">
+                    <TextBlock Text="{Binding Title}" Margin="4" FontSize="15" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <ContentControl Content="{Binding SelectedNavItem.Page}" Margin="16" />
+    </DockPanel>
+</Window>

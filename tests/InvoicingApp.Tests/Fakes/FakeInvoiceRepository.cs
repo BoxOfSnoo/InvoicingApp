@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InvoicingApp.Core;
+
+namespace InvoicingApp.Tests.Fakes;
+
+public sealed class FakeInvoiceRepository : IInvoiceRepository
+{
+    private readonly FakeCustomerRepository _customers;
+    private readonly ITaxRepository? _taxes;
+    private readonly List<Invoice> _invoices = [];
+    private int _nextId = 1;
+
+    public Func<int, bool>? NumberCollision { get; set; }
+    public int NextInvoiceNumber { get; set; } = 1;
+
+    public FakeInvoiceRepository(FakeCustomerRepository customers, ITaxRepository? taxes = null)
+    {
+        _customers = customers;
+        _taxes = taxes;
+    }
+
+    public IReadOnlyList<Invoice> GetAll() => _invoices.ToList();
+
+    public Invoice? Get(int id)
+    {
+        var invoice = _invoices.FirstOrDefault(i => i.Id == id);
+        if (invoice is null) return null;
+        return invoice; // Lines are shared references; Get-with-lines semantics are trivial here.
+    }
+
+    public void Add(Invoice invoice)
+    {
+        invoice.Id = _nextId++;
+        _invoices.Add(invoice);
+    }
+
+    public void Update(Invoice invoice)
+    {
+        if (invoice.Status != InvoiceStatus.Draft)
+            throw new InvalidOperationException("Only draft invoices can be edited.");
+        var existing = Get(invoice.Id) ?? throw new InvalidOperationException($"No invoice {invoice.Id}");
+        existing.CustomerId = invoice.CustomerId;
+        existing.InvoiceDate = invoice.InvoiceDate;
+        existing.Notes = invoice.Notes;
+        existing.Lines = invoice.Lines;
+    }
+
+    public void Delete(int id)
+    {
+        var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
+        if (invoice.Status != InvoiceStatus.Draft)
+            throw new InvalidOperationException("Only draft invoices can be deleted.");
+        _invoices.Remove(invoice);
+    }
+
+    public string Finalize(int id)
+    {
+        var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
+        if (invoice.Status != InvoiceStatus.Draft)
+            throw new InvalidOperationException("Only draft invoices can be finalized.");
+        var number = $"Invoice{NextInvoiceNumber:00000}";
+        if (NumberCollision?.Invoke(invoice.Id) == true)
+            throw new InvalidOperationException($"Invoice number {number} already exists.");
+        var customer = _customers.Get(invoice.CustomerId)
+            ?? throw new InvalidOperationException($"No customer {invoice.CustomerId}");
+        invoice.Status = InvoiceStatus.Finalized;
+        invoice.Number = number;
+        // Snapshot the customer's currently selected taxes (name/rate/registration).
+        var definitions = _taxes?.GetAll() ?? [];
+        invoice.Taxes = customer.TaxIds
+            .Select(id => definitions.FirstOrDefault(d => d.Id == id))
+            .Where(d => d is not null)
+            .Select(d => new InvoiceTax { Name = d!.Name, Rate = d.Rate, Registration = d.Registration })
+            .ToList();
+        NextInvoiceNumber++;
+        return number;
+    }
+
+    public void MarkPaid(int id, DateOnly paymentDate)
+    {
+        var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
+        if (invoice.Status != InvoiceStatus.Finalized)
+            throw new InvalidOperationException("Only finalized invoices can be marked paid.");
+        invoice.Status = InvoiceStatus.Paid;
+        invoice.PaymentDate = paymentDate;
+    }
+
+    public bool NumberExists(string number) => _invoices.Any(i => i.Number == number);
+}

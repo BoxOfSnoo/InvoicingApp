@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+        x:Class="InvoicingApp.Views.ImportDialog"
+        x:DataType="vm:ImportDialogViewModel"
+        Title="Import Spreadsheet"
+        Width="560" Height="480"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="10">
+    <TextBlock Text="{Binding FileName}" FontWeight="Bold" />
+    <TextBlock Text="Map columns to line fields (index of the header in the sheet):" />
+    <Grid ColumnDefinitions="*,180" Margin="0,4,0,0">
+      <TextBlock Text="Description" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding DescriptionIndex}" />
+    </Grid>
+    <Grid ColumnDefinitions="*,180">
+      <TextBlock Text="Quantity (optional)" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding QuantityIndex}" />
+    </Grid>
+    <Grid ColumnDefinitions="*,180">
+      <TextBlock Text="Unit price (optional)" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding UnitPriceIndex}" />
+    </Grid>
+    <Button Content="Validate" Command="{Binding ValidateCommand}" HorizontalAlignment="Left" />
+    <TextBlock Text="Validation report:" />
+    <ListBox ItemsSource="{Binding ValidationReport}" MinHeight="120" MaxHeight="180" />
+    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+      <Button Content="Import" Click="OnImport" IsEnabled="{Binding CanImport}" />
+      <Button Content="Cancel" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

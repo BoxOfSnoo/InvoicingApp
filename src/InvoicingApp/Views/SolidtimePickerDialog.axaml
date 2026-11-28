@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+        x:Class="InvoicingApp.Views.SolidtimePickerDialog"
+        x:DataType="vm:SolidtimePickerViewModel"
+        Title="Pull unbilled entries from solidtime"
+        Width="640" Height="520"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="12">
+    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
+      <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="OrangeRed" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Reload" Command="{Binding LoadCommand}" />
+        <Button Content="Add Selected" Click="OnAddSelected" />
+        <Button Content="Cancel" Click="OnCancel" />
+      </StackPanel>
+    </StackPanel>
+    <ListBox ItemsSource="{Binding Entries}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:SolidtimeEntryItem">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <CheckBox IsChecked="{Binding IsSelected}" />
+            <TextBlock>
+              <Run Text="{Binding Entry.Project}" FontWeight="Bold" />
+              <Run Text=" — " />
+              <Run Text="{Binding Entry.TaskDate}" />
+              <Run Text=" — " />
+              <Run Text="{Binding Entry.Description}" />
+              <Run Text=" (" /><Run Text="{Binding Entry.Hours}" /><Run Text="h @" />
+              <Run Text="{Binding Entry.BillableRate, FallbackValue='customer rate'}" /><Run Text=")" />
+            </TextBlock>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

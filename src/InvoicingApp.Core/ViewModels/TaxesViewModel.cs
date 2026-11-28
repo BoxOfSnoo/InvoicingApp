@@ -1,0 +1,114 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace InvoicingApp.Core.ViewModels;
+
+public partial class TaxesViewModel : ObservableObject
+{
+    private readonly ITaxRepository _repository;
+
+    public ObservableCollection<TaxDefinition> Taxes { get; } = [];
+
+    [ObservableProperty] private TaxDefinition? _selectedTax;
+    [ObservableProperty] private string _name = "";
+    [ObservableProperty] private string _rate = "";
+    [ObservableProperty] private string _registration = "";
+    [ObservableProperty] private string _provinces = "";
+    [ObservableProperty] private string? _statusMessage;
+
+    public TaxesViewModel(ITaxRepository repository)
+    {
+        _repository = repository;
+        Load();
+    }
+
+    private void Load()
+    {
+        Taxes.Clear();
+        foreach (var tax in _repository.GetAll())
+            Taxes.Add(tax);
+    }
+
+    partial void OnSelectedTaxChanged(TaxDefinition? value)
+    {
+        if (value is null)
+        {
+            Name = Rate = Registration = Provinces = "";
+            return;
+        }
+        Name = value.Name;
+        // Users enter tax rates as percents (13), the model stores fractions (0.13).
+        Rate = (value.Rate * 100).ToString("0.###", CultureInfo.InvariantCulture);
+        Registration = value.Registration;
+        Provinces = value.Provinces;
+    }
+
+    [RelayCommand]
+    private void New() => SelectedTax = null;
+
+    [RelayCommand]
+    private void Save()
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            StatusMessage = "Name is required.";
+            return;
+        }
+        decimal rate;
+        if (!decimal.TryParse(Rate, NumberStyles.Number, CultureInfo.InvariantCulture, out rate) || rate < 0)
+        {
+            StatusMessage = "Rate must be a non-negative number.";
+            return;
+        }
+        if (rate > 100)
+        {
+            StatusMessage = "Rate cannot exceed 100%.";
+            return;
+        }
+
+        var tax = new TaxDefinition
+        {
+            Name = Name.Trim(),
+            Rate = rate / 100m,
+            Registration = Registration.Trim(),
+            Provinces = string.Join(",", Provinces.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)),
+        };
+
+        if (SelectedTax is { } selected)
+        {
+            tax.Id = selected.Id;
+            _repository.Update(tax);
+            StatusMessage = "Tax saved.";
+        }
+        else
+        {
+            _repository.Add(tax);
+            StatusMessage = "Tax added.";
+        }
+        Load();
+        SelectedTax = null;
+        SelectedTax = Taxes.FirstOrDefault(t => t.Id == tax.Id);
+    }
+
+    [RelayCommand]
+    private void Delete()
+    {
+        if (SelectedTax is not { } selected) return;
+        try
+        {
+            _repository.Delete(selected.Id);
+        }
+        catch (InvalidOperationException)
+        {
+            StatusMessage = "Cannot delete: this tax is used by a customer or a saved invoice.";
+            return;
+        }
+        StatusMessage = "Tax deleted.";
+        SelectedTax = null;
+        Load();
+    }
+}

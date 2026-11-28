@@ -1,0 +1,35 @@
+root = true
+
+# Style preferences for this solution.
+
+[*]
+charset = utf-8
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+[*.cs]
+# Block ifs: never bare. Always braces.
+dotnet_style_prefer_braces = always:error
+
+# Formatting
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+
+# Lambdas: only for short expressions. No Roslyn analyzer enforces body
+# length — convention: prefer a named method once a lambda needs braces
+# or spans more than one expression.
+csharp_style_expression_bodied_methods = when_on_single_line:suggestion
+csharp_style_expression_bodied_properties = true:suggestion
+
+# Blank lines before and after blocks (if/foreach/try/using): no Roslyn
+# formatting key exists for this — code-review convention, kept here as
+# the recorded preference.
+
+[*.{csproj,slnx}]
+indent_size = 2
+
+[*.{axaml,xml}]
+indent_size = 2

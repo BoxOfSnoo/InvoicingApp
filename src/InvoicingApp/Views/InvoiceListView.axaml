@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+             xmlns:core="clr-namespace:InvoicingApp.Core;assembly=InvoicingApp.Core"
+             x:Class="InvoicingApp.Views.InvoiceListView"
+             x:DataType="vm:InvoiceListViewModel">
+  <Grid ColumnDefinitions="240,*">
+    <DockPanel Grid.Column="0" Margin="8">
+      <Button DockPanel.Dock="Top" Content="New Invoice" Command="{Binding NewCommand}" />
+      <ListBox ItemsSource="{Binding Invoices}" SelectedItem="{Binding SelectedInvoice}" Margin="0,8,0,0">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="core:Invoice">
+            <StackPanel>
+              <TextBlock FontWeight="Bold"
+                         Text="{Binding Number, FallbackValue='(draft)'}" />
+              <TextBlock Opacity="0.7">
+                <Run Text="{Binding InvoiceDate}" />
+                <Run Text=" — " />
+                <Run Text="{Binding Status}" />
+              </TextBlock>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <ScrollViewer Grid.Column="1" Margin="8">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding BusinessName}" FontSize="14" />
+        <TextBlock Text="{Binding StatusText}" FontWeight="Bold" />
+
+        <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsDraft}">
+          <StackPanel Spacing="4" MinWidth="350">
+            <TextBlock Text="Customer" />
+            <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding SelectedCustomer}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core:Customer">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Invoice date (YYYY-MM-DD)" />
+            <TextBox Width="140" Text="{Binding DateText}" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Spacing="4" IsEnabled="{Binding IsDraft}">
+        <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsDraft}">
+          <TextBlock Text="Lines" FontWeight="Bold" VerticalAlignment="Center" />
+          <Button Content="Import Spreadsheet" Click="OnImportSpreadsheet" />
+          <Button Content="Pull from solidtime" Click="OnPullSolidtime" />
+        </StackPanel>
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:InvoiceLine">
+                  <Grid ColumnDefinitions="Auto,Auto,*,80,100,90,Auto" Margin="0,2,0,0">
+                    <Border Grid.Column="0" Width="{Binding IndentWidth}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                      <Button Content="→" FontSize="10" Padding="6,0"
+                              Command="{Binding $parent[ItemsControl].DataContext.DemoteLineCommand}"
+                              CommandParameter="{Binding}" />
+                      <Button Content="←" FontSize="10" Padding="6,0" Margin="2,0,0,0"
+                              Command="{Binding $parent[ItemsControl].DataContext.PromoteLineCommand}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <TextBox Grid.Column="2" Text="{Binding Description}" />
+                    <TextBox Grid.Column="3" Margin="4,0" Text="{Binding Quantity}" IsVisible="{Binding !IsSummary}" />
+                    <TextBox Grid.Column="3" Margin="4,0" IsReadOnly="True" IsVisible="{Binding IsSummary}"
+                             Text="{Binding DisplayQuantity, StringFormat='{}{0:N2}'}" />
+                    <TextBox Grid.Column="4" Text="{Binding UnitPrice}" IsVisible="{Binding !IsSummary}" />
+                    <TextBox Grid.Column="4" IsReadOnly="True" IsVisible="{Binding IsSummary}"
+                             Text="{Binding DisplayUnitPrice, StringFormat='{}{0:N2}'}" />
+                    <TextBlock Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Text="{Binding DisplayTotal, StringFormat='{}{0:N2}'}" />
+                    <Button Grid.Column="6" Content="✕" Margin="4,0"
+                            Command="{Binding $parent[ItemsControl].DataContext.RemoveLineCommand}"
+                            CommandParameter="{Binding}" />
+                  </Grid>
+               </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Add Line" Command="{Binding AddLineCommand}" />
+            <Button Content="Add Summary Line" Command="{Binding AddSummaryLineCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border BorderBrush="Gray" BorderThickness="0,1,0,0" Padding="0,8,0,0" Width="260" HorizontalAlignment="Left">
+          <StackPanel Spacing="2" DataContext="{Binding Totals}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Text="Subtotal" />
+              <TextBlock Grid.Column="1" Text="{Binding Subtotal, StringFormat='{}{0:N2}'}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Taxes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="core:InvoiceTax">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Amount, StringFormat='{}{0:N2}'}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Text="Total" FontWeight="Bold" />
+              <TextBlock Grid.Column="1" Text="{Binding GrandTotal, StringFormat='{}{0:N2}'}" FontWeight="Bold" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Spacing="4" IsEnabled="{Binding IsDraft}">
+          <TextBlock Text="Notes" />
+          <TextBox Text="{Binding Notes}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDraft}" />
+          <Button Content="Finalize" Command="{Binding FinalizeInvoiceCommand}" IsEnabled="{Binding IsDraft}" />
+          <Button Content="Mark Paid" Command="{Binding MarkPaidCommand}" />
+          <Button Content="Delete" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsDraft}" />
+          <Button Content="Export PDF" Click="OnExportPdf" />
+          <Button Content="Export Excel" Click="OnExportExcel" />
+        </StackPanel>
+        <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
