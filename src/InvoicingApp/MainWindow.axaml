@@ -1,16 +1,26 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+        xmlns:local="clr-namespace:InvoicingApp"
         x:Class="InvoicingApp.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="InvoicingApp">
+    <Window.Resources>
+        <local:GeometryStringConverter x:Key="GeometryString" />
+    </Window.Resources>
     <DockPanel>
         <ListBox DockPanel.Dock="Left" Width="180" Margin="8"
                  ItemsSource="{Binding NavItems}"
                  SelectedItem="{Binding SelectedNavItem, Mode=TwoWay}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:NavItem">
-                    <TextBlock Text="{Binding Title}" Margin="4" FontSize="15" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="4">
+                        <Path Width="24" Height="24" Stretch="Uniform"
+                              StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                              Stroke="{Binding $parent[ListBoxItem].Foreground, FallbackValue=Gray}"
+                              Data="{Binding Icon, Converter={StaticResource GeometryString}}" />
+                        <TextBlock Text="{Binding Title}" FontSize="16" VerticalAlignment="Center" />
+                    </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>

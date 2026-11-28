@@ -10,7 +10,7 @@ namespace InvoicingApp.Core.ViewModels;
 public partial class SolidtimeEntryItem : ObservableObject
 {
     public SolidtimeEntry Entry { get; }
-    [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] public partial bool IsSelected { get; set; }
 
     public SolidtimeEntryItem(SolidtimeEntry entry) => Entry = entry;
 }
@@ -25,7 +25,7 @@ public partial class SolidtimePickerViewModel : ObservableObject
 
     public ObservableCollection<SolidtimeEntryItem> Entries { get; } = [];
 
-    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] public partial string? StatusMessage { get; set; }
 
     public SolidtimePickerViewModel(ISolidtimeConnector connector, SolidtimeSettings settings, decimal customerRate)
     {

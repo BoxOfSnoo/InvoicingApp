@@ -58,6 +58,7 @@ public class EndToEndTests
             sheet.Cell(3, 1).Value = "Feature A"; sheet.Cell(3, 2).Value = "2"; sheet.Cell(3, 3).Value = "85";
             workbook.SaveAs(sheetPath);
         }
+
         var preview = SpreadsheetReader.Read(sheetPath);
         var (lines, errors) = InvoiceImporter.Import(preview, ColumnMapping.Suggest(preview.Headers));
         Assert.Empty(errors);
@@ -121,7 +122,7 @@ public class EndToEndTests
     }
 
     [Fact]
-    public void Backup_FileCopyIsRestorable()
+    public void Backup_VacuumIntoIsRestorable()
     {
         var dir = Directory.CreateTempSubdirectory("backup-").FullName;
         var dbPath = Path.Combine(dir, "invoices.db");
@@ -131,7 +132,7 @@ public class EndToEndTests
         customers.Add(customer);
 
         var backupPath = Path.Combine(dir, "backup.db");
-        File.Copy(dbPath, backupPath, overwrite: true);
+        SqliteDatabase.BackupTo(dbPath, backupPath);
 
         // A fresh database on the backup file sees the same data (migrations idempotent).
         var restored = new SqliteCustomerRepository(new SqliteDatabase(backupPath));

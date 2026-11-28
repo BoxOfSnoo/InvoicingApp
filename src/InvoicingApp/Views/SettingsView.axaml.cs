@@ -21,17 +21,39 @@ public partial class SettingsView : UserControl
         TaxesTab.DataContext = AppServices.Services.GetRequiredService<TaxesViewModel>();
         if (DataContext is SettingsViewModel vm)
         {
-            vm.PropertyChanged += OnViewModelPropertyChanged;
+            Subscribe(vm);
             RenderPreview(vm.SelectedTheme);
         }
+
         DataContextChanged += (s, e) =>
         {
             if (DataContext is SettingsViewModel current)
             {
-                current.PropertyChanged += OnViewModelPropertyChanged;
+                Subscribe(current);
                 RenderPreview(current.SelectedTheme);
             }
         };
+
+        // The view model is a singleton; detach on unload so old views do not linger on it.
+        Unloaded += (s, e) =>
+        {
+            if (_subscribed is not null)
+            {
+                _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
+                _subscribed = null;
+            }
+        };
+    }
+
+    private SettingsViewModel? _subscribed;
+
+    private void Subscribe(SettingsViewModel vm)
+    {
+        if (_subscribed == vm) return;
+        if (_subscribed is not null)
+            _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
+        _subscribed = vm;
+        vm.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -73,7 +95,7 @@ public partial class SettingsView : UserControl
         var path = file.TryGetLocalPath();
         if (path is null) return;
 
-        File.Copy(vm.DatabasePath, path, overwrite: true);
+        SqliteDatabase.BackupTo(vm.DatabasePath, path);
         vm.SetStatus($"Backup written to {Path.GetFileName(path)}.");
     }
 
@@ -102,6 +124,7 @@ public partial class SettingsView : UserControl
             vm.SetStatus($"Could not open database: {ex.Message}");
             return;
         }
+
         vm.SwitchDatabase(path);
         HotReload(owner);
     }
@@ -138,6 +161,7 @@ public partial class SettingsView : UserControl
             vm.SetStatus($"Could not create database: {ex.Message}");
             return;
         }
+
         vm.SwitchDatabase(path);
         HotReload(owner);
     }
@@ -150,6 +174,9 @@ public partial class SettingsView : UserControl
     private static void HotReload(Avalonia.Controls.Window owner)
     {
         AppServices.Configure();
-        owner.DataContext = AppServices.Services.GetRequiredService<MainWindowViewModel>();
+        var viewModel = AppServices.Services.GetRequiredService<MainWindowViewModel>();
+        // The main window constructor normally picks the first page; it does not rerun here.
+        viewModel.SelectedNavItem = viewModel.NavItems[0];
+        owner.DataContext = viewModel;
     }
 }

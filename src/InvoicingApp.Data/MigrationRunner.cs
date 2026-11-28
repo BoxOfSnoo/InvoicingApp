@@ -43,6 +43,7 @@ public static class MigrationRunner
                     command.CommandText = sql;
                     command.ExecuteNonQuery();
                 }
+
                 using (var command = connection.CreateCommand())
                 {
                     command.Transaction = transaction;
@@ -51,6 +52,7 @@ public static class MigrationRunner
                     command.Parameters.AddWithValue("$t", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
                     command.ExecuteNonQuery();
                 }
+
                 transaction.Commit();
             }
             catch

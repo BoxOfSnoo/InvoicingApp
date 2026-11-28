@@ -43,6 +43,7 @@ public partial class InvoiceListView : UserControl
             vm.SetStatus("Choose a customer first so unrated entries can fall back to the customer rate.");
             return;
         }
+
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
 
         // shortcut: view resolves services directly; only the view layer touches the container.

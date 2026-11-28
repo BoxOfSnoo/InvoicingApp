@@ -2,8 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
              xmlns:core="clr-namespace:InvoicingApp.Core;assembly=InvoicingApp.Core"
+             xmlns:local="clr-namespace:InvoicingApp"
              x:Class="InvoicingApp.Views.InvoiceListView"
              x:DataType="vm:InvoiceListViewModel">
+  <UserControl.Resources>
+    <local:DecimalConverter x:Key="DecimalConverter" />
+  </UserControl.Resources>
   <Grid ColumnDefinitions="240,*">
     <DockPanel Grid.Column="0" Margin="8">
       <Button DockPanel.Dock="Top" Content="New Invoice" Command="{Binding NewCommand}" />
@@ -12,7 +16,7 @@
           <DataTemplate x:DataType="core:Invoice">
             <StackPanel>
               <TextBlock FontWeight="Bold"
-                         Text="{Binding Number, FallbackValue='(draft)'}" />
+                         Text="{Binding Number, TargetNullValue='(draft)'}" />
               <TextBlock Opacity="0.7">
                 <Run Text="{Binding InvoiceDate}" />
                 <Run Text=" — " />
@@ -55,35 +59,42 @@
           <ItemsControl ItemsSource="{Binding Lines}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="core:InvoiceLine">
-                  <Grid ColumnDefinitions="Auto,Auto,*,80,100,90,Auto" Margin="0,2,0,0">
+                  <Grid Margin="0,2,0,0">
+                    <Border Background="#14808080" IsVisible="{Binding IsShaded}" CornerRadius="3" />
+                    <Grid ColumnDefinitions="Auto,Auto,*,80,100,90,Auto">
                     <Border Grid.Column="0" Width="{Binding IndentWidth}" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                      <Button Content="→" FontSize="10" Padding="6,0"
+                      <Button Content="→" FontSize="10" Padding="6,0" IsVisible="{Binding !CanPromote}"
                               Command="{Binding $parent[ItemsControl].DataContext.DemoteLineCommand}"
                               CommandParameter="{Binding}" />
-                      <Button Content="←" FontSize="10" Padding="6,0" Margin="2,0,0,0"
+                      <Button Content="←" FontSize="10" Padding="6,0" Margin="2,0,0,0" IsVisible="{Binding CanPromote}"
                               Command="{Binding $parent[ItemsControl].DataContext.PromoteLineCommand}"
                               CommandParameter="{Binding}" />
                     </StackPanel>
-                    <TextBox Grid.Column="2" Text="{Binding Description}" />
-                    <TextBox Grid.Column="3" Margin="4,0" Text="{Binding Quantity}" IsVisible="{Binding !IsSummary}" />
-                    <TextBox Grid.Column="3" Margin="4,0" IsReadOnly="True" IsVisible="{Binding IsSummary}"
+                    <TextBox Grid.Column="2" Text="{Binding Description}" IsVisible="{Binding !IsSummary}" />
+                    <TextBox Grid.Column="2" Text="{Binding Description}" IsVisible="{Binding IsSummary}"
+                             FontWeight="Bold" />
+                    <TextBox Grid.Column="3" Margin="4,0" Text="{Binding Quantity, Converter={StaticResource DecimalConverter}}" IsVisible="{Binding IsQtyEditable}" />
+                    <TextBox Grid.Column="3" Margin="4,0" IsReadOnly="True" IsVisible="{Binding IsQtyDisplay}"
                              Text="{Binding DisplayQuantity, StringFormat='{}{0:N2}'}" />
-                    <TextBox Grid.Column="4" Text="{Binding UnitPrice}" IsVisible="{Binding !IsSummary}" />
-                    <TextBox Grid.Column="4" IsReadOnly="True" IsVisible="{Binding IsSummary}"
-                             Text="{Binding DisplayUnitPrice, StringFormat='{}{0:N2}'}" />
-                    <TextBlock Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Center"
+                    <TextBox Grid.Column="4" Text="{Binding UnitPrice, Converter={StaticResource DecimalConverter}}" IsVisible="{Binding IsRateVisible}" />
+                    <TextBlock Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsTotalVisible}"
+                               Text="{Binding DisplayTotal, StringFormat='{}{0:N2}'}" />
+                    <TextBlock Grid.Column="5" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSubtotal}"
+                               FontWeight="Bold" TextDecorations="Overline"
                                Text="{Binding DisplayTotal, StringFormat='{}{0:N2}'}" />
                     <Button Grid.Column="6" Content="✕" Margin="4,0"
                             Command="{Binding $parent[ItemsControl].DataContext.RemoveLineCommand}"
                             CommandParameter="{Binding}" />
+                  </Grid>
                   </Grid>
                </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Add Line" Command="{Binding AddLineCommand}" />
-            <Button Content="Add Summary Line" Command="{Binding AddSummaryLineCommand}" />
+            <Button Content="Add Note" Command="{Binding AddNoteCommand}" />
+            <Button Content="Add Subtotal" Command="{Binding AddSubtotalCommand}" />
           </StackPanel>
         </StackPanel>
 

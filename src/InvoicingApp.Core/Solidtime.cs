@@ -54,14 +54,19 @@ public static class SolidtimeDefaults
 public static class SolidtimeProjection
 {
     /// <summary>Summary line (qty = total hours, price = blended rate) with one child line per entry.
-    /// Entry rate falls back to the customer rate. All entries share one project name, else the summary is left for the user to title.</summary>
+    /// The blended rate is the effective entry amount divided by total hours, so qty × rate equals
+    /// the exact sum of the entries. Entry rate falls back to the customer rate. All entries share one
+    /// project name, else the summary is left for the user to title.</summary>
     public static IReadOnlyList<InvoiceLine> ToLines(IReadOnlyList<SolidtimeEntry> entries, decimal customerRate)
     {
+        var hours = entries.Sum(e => e.Hours);
+        var blended = hours == 0 ? 0 : entries.Sum(e => e.Hours * (e.BillableRate ?? customerRate)) / hours;
         var lines = new List<InvoiceLine>
         {
             new()
             {
                 Description = entries.Select(e => e.Project).Distinct().Count() == 1 ? entries[0].Project : "",
+                UnitPrice = blended,
             },
         };
         foreach (var entry in entries)

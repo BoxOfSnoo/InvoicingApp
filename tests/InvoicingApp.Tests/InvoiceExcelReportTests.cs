@@ -69,6 +69,59 @@ public class InvoiceExcelReportTests : IDisposable
     }
 
     [Fact]
+    public void Generate_WritesRolledUpQuantityForSummaryLine()
+    {
+        var data = Sample(1m, 100m);
+        // Summary owns the rate; its own qty plus children (1 + 2 + 3 = 6) is what exports must show.
+        data.Invoice.Lines.Add(new InvoiceLine
+        {
+            Description = "Website work",
+            Quantity = 1,
+            UnitPrice = 56m,
+        });
+        data.Invoice.Lines.Add(new InvoiceLine { Description = "Fix login", Quantity = 2, Level = 1 });
+        data.Invoice.Lines.Add(new InvoiceLine { Description = "Patch CSS", Quantity = 3, Level = 1 });
+        var path = Path.Combine(_dir, "summary.xlsx");
+
+        InvoiceExcelReport.Generate(data, path);
+
+        using var workbook = new XLWorkbook(path);
+        var sheet = workbook.Worksheets.First();
+        // Line rows start at 13: plain line, then the summary with the rolled-up qty and total.
+        Assert.Equal(6m, sheet.Cell(14, 2).GetValue<decimal>());
+        Assert.Equal(336m, sheet.Cell(14, 4).GetValue<decimal>());
+    }
+
+    [Fact]
+    public void Generate_WritesNoteAndSubtotalRows()
+    {
+        var data = Sample(1m, 100m);
+        data.Invoice.Lines.Add(new InvoiceLine { Kind = LineKind.Note, Description = "Thanks for your business!" });
+        data.Invoice.Lines.Add(new InvoiceLine { Kind = LineKind.Subtotal, Description = "Subtotal" });
+        var path = Path.Combine(_dir, "notes.xlsx");
+
+        InvoiceExcelReport.Generate(data, path);
+
+        using var workbook = new XLWorkbook(path);
+        var sheet = workbook.Worksheets.First();
+
+        // Normal line at 13; note at 14; subtotal display at 15.
+        Assert.Equal("Feature work", sheet.Cell(13, 1).GetString());
+        Assert.True(sheet.Cell(14, 1).Style.Font.Italic);
+        Assert.Equal("Thanks for your business!", sheet.Cell(14, 1).GetString());
+        Assert.Equal("", sheet.Cell(14, 4).GetString()); // note carries no amount
+        Assert.Equal("Subtotal", sheet.Cell(15, 3).GetString());
+        Assert.True(sheet.Cell(15, 3).Style.Border.TopBorder == XLBorderStyleValues.Thin);
+        Assert.Equal(100m, sheet.Cell(15, 4).GetValue<decimal>());
+        Assert.True(sheet.Cell(15, 4).Style.Font.Bold);
+
+        // The subtotal display line never feeds the invoice totals block.
+        Assert.Equal("Subtotal", sheet.Cell(17, 3).GetString());
+        Assert.Equal(data.Totals.Subtotal, sheet.Cell(17, 4).GetValue<decimal>());
+        Assert.Equal(100m, data.Totals.Subtotal);
+    }
+
+    [Fact]
     public void TaxLabel_ShowsRegistrationWhenPresent()
     {
         Assert.Equal("HST", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "" }));

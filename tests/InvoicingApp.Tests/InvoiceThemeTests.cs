@@ -37,7 +37,12 @@ public class InvoiceThemeTests
         {
             Number = "Invoice00001",
             InvoiceDate = new DateOnly(2026, 11, 27),
-            Lines = { new InvoiceLine { Description = "Work", Quantity = 2m, UnitPrice = 50m } },
+            Lines =
+            {
+                new InvoiceLine { Description = "Work", Quantity = 2m, UnitPrice = 50m },
+                new InvoiceLine { Kind = LineKind.Note, Description = "Materials not included." },
+                new InvoiceLine { Kind = LineKind.Subtotal, Description = "Subtotal" },
+            },
         };
         var totals = InvoiceTotalsCalculator.Calculate(invoice.Lines,
             [new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT1", Amount = 0m }]);

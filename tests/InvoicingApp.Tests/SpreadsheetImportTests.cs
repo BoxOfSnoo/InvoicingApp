@@ -42,6 +42,17 @@ public class SpreadsheetImportTests : IDisposable
     }
 
     [Fact]
+    public void ReadCsv_EmptyFile_NoHeadersInsteadOfCrash()
+    {
+        var path = Csv("empty.csv", "");
+
+        var preview = SpreadsheetReader.Read(path);
+
+        Assert.Empty(preview.Headers);
+        Assert.Empty(preview.Rows);
+    }
+
+    [Fact]
     public void ReadXlsx_RetrievesHeadersAndRows()
     {
         var path = Xlsx("a.xlsx", ["Task", "Hours", "Rate"],

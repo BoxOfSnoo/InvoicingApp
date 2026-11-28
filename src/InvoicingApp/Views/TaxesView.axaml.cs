@@ -25,6 +25,7 @@ public partial class TaxesView : UserControl
             if (char.IsAsciiDigit(c) || (c == '.' && !text.AsSpan(0, count).Contains('.')))
                 chars[count++] = c;
         }
+
         return new string(chars, 0, count);
     }
 }

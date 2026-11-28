@@ -42,6 +42,18 @@ public class ReportsTests
     private static Dictionary<string, string?> NoFilters() => [];
 
     [Fact]
+    public void CustomerFilterOptions_ReflectCustomersAddedAfterConstruction()
+    {
+        var (customers, invoices, taxes, _, _, _) = Seed();
+        var report = new InvoiceListingReport(invoices, customers, taxes);
+        var before = report.Filters.Single(f => f.Key == "customer").Options.Count;
+
+        customers.Add(new Customer { Name = "Newco" });
+
+        Assert.Equal(before + 1, report.Filters.Single(f => f.Key == "customer").Options.Count);
+    }
+
+    [Fact]
     public void InvoiceListing_IncludesAllInvoicesOrderedByDate()
     {
         var (customers, invoices, taxes, _, _, _) = Seed();

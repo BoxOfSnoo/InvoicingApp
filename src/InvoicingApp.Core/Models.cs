@@ -66,28 +66,63 @@ public sealed class Invoice
     public List<InvoiceLine> Lines { get; set; } = [];
 }
 
+/// <summary>Kind of an invoice line: normal (priced), note (comment, no amounts), subtotal (running-total display with an overline).</summary>
+public enum LineKind
+{
+    Normal,
+    Note,
+    Subtotal,
+}
+
 /// <summary>Observable so the invoice UI can recompute totals on every edit.</summary>
 public partial class InvoiceLine : ObservableObject
 {
     public int Id { get; set; }
     public int InvoiceId { get; set; }
-    [ObservableProperty] private string _description = "";
-    [ObservableProperty] private decimal _quantity;
-    [ObservableProperty] private decimal _unitPrice;
+    [ObservableProperty] public partial string Description { get; set; } = "";
+    [ObservableProperty] public partial decimal Quantity { get; set; }
+    [ObservableProperty] public partial decimal UnitPrice { get; set; }
     /// <summary>Outline level: 0 = main line, deeper = child of the preceding shallower line. Children roll into their summary line.</summary>
-    [ObservableProperty] private int _level;
+    [ObservableProperty] public partial int Level { get; set; }
+    /// <summary>Kind of line: priced normal line, note or subtotal. Notes and subtotals never add to the subtotal.</summary>
+    [ObservableProperty] public partial LineKind Kind { get; set; }
     /// <summary>Derived: this line is followed by a deeper line, making it a summary line. Not persisted; set by InvoiceLineHierarchy.Apply.</summary>
-    [ObservableProperty] private bool _isSummary;
-    /// <summary>Derived: rolled-up amount for summary lines (exact sum of children); null otherwise. Wins over qty × price.</summary>
-    [ObservableProperty] private decimal? _computedTotal;
+    [ObservableProperty] public partial bool IsSummary { get; set; }
+    /// <summary>Derived: rolled-up amount for summary lines and running total for subtotal lines; null otherwise. Wins over qty × price.</summary>
+    [ObservableProperty] public partial decimal? ComputedTotal { get; set; }
     /// <summary>Derived display values for summary rows (rolled-up qty and blended price); plain lines show their raw values.</summary>
-    [ObservableProperty] private decimal _displayQuantity;
-    [ObservableProperty] private decimal _displayUnitPrice;
+    [ObservableProperty] public partial decimal DisplayQuantity { get; set; }
+    [ObservableProperty] public partial decimal DisplayUnitPrice { get; set; }
     public decimal Total => Quantity * UnitPrice;
     /// <summary>Total used for display and exports: the rolled-up amount on summary lines, qty × price otherwise.</summary>
     public decimal DisplayTotal => ComputedTotal ?? Total;
     /// <summary>Leading indent for the editor row, by outline level.</summary>
     public double IndentWidth => 12 + Level * 16;
+
+    /// <summary>Level-0 lines are already top-level: no promote (←) button.</summary>
+    public bool CanPromote => Level > 0;
+
+    /// <summary>True when this line's whole group (summary + children) gets the zebra shade.</summary>
+    [ObservableProperty] public partial bool IsShaded { get; set; }
+
+    /// <summary>Editor visibility flags, all set by InvoiceLineHierarchy.Apply: notes and subtotals hide the amount boxes.</summary>
+    [ObservableProperty] public partial bool IsQtyEditable { get; set; }
+    [ObservableProperty] public partial bool IsQtyDisplay { get; set; }
+    [ObservableProperty] public partial bool IsRateVisible { get; set; }
+    [ObservableProperty] public partial bool IsSubtotal { get; set; }
+    /// <summary>Editor flag: the row-total column is shown for top-level normal lines only — notes and detail lines carry no amount of their own.</summary>
+    [ObservableProperty] public partial bool IsTotalVisible { get; set; }
+
+    partial void OnLevelChanged(int value)
+    {
+        OnPropertyChanged(nameof(IndentWidth));
+        OnPropertyChanged(nameof(CanPromote));
+    }
+
+    // DisplayTotal is computed from these three; without these notifications the row total never re-renders on edit.
+    partial void OnQuantityChanged(decimal value) => OnPropertyChanged(nameof(DisplayTotal));
+    partial void OnUnitPriceChanged(decimal value) => OnPropertyChanged(nameof(DisplayTotal));
+    partial void OnComputedTotalChanged(decimal? value) => OnPropertyChanged(nameof(DisplayTotal));
 }
 
 public sealed class AppSettings

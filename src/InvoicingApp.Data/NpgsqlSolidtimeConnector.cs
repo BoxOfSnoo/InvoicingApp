@@ -10,8 +10,14 @@ namespace InvoicingApp.Data;
 public sealed class NpgsqlSolidtimeConnector : ISolidtimeConnector
 {
     private static string ConnectionString(SolidtimeSettings settings) =>
-        $"Host={settings.Host};Port={settings.Port};Database={settings.Database};" +
-        $"Username={settings.User};Password={settings.Password}";
+        new NpgsqlConnectionStringBuilder
+        {
+            Host = settings.Host,
+            Port = settings.Port,
+            Database = settings.Database,
+            Username = settings.User,
+            Password = settings.Password,
+        }.ToString();
 
     private static NpgsqlConnection OpenReadOnly(SolidtimeSettings settings)
     {
@@ -66,6 +72,7 @@ public sealed class NpgsqlSolidtimeConnector : ISolidtimeConnector
                         ? null
                         : Required("billable_rate", v => Convert.ToDecimal(v) / 100m)));
             }
+
             return entries;
         }
         catch (IndexOutOfRangeException ex)

@@ -21,12 +21,12 @@ public partial class InvoiceListViewModel : ObservableObject
     public ObservableCollection<InvoiceLine> Lines { get; } = [];
     public Dictionary<int, string> CustomerNames { get; } = [];
 
-    [ObservableProperty] private Invoice? _selectedInvoice;
-    [ObservableProperty] private Customer? _selectedCustomer;
-    [ObservableProperty] private string _dateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    [ObservableProperty] private string _notes = "";
-    [ObservableProperty] private string? _statusMessage;
-    [ObservableProperty] private InvoiceTotals? _totals;
+    [ObservableProperty] public partial Invoice? SelectedInvoice { get; set; }
+    [ObservableProperty] public partial Customer? SelectedCustomer { get; set; }
+    [ObservableProperty] public partial string DateText { get; set; } = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    [ObservableProperty] public partial string Notes { get; set; } = "";
+    [ObservableProperty] public partial string? StatusMessage { get; set; }
+    [ObservableProperty] public partial InvoiceTotals? Totals { get; set; }
 
     /// <summary>Editor is editable only while the selected invoice is a draft (or new).
     /// Finalized and paid invoices are immutable.</summary>
@@ -82,22 +82,29 @@ public partial class InvoiceListViewModel : ObservableObject
         if (value is null)
         {
             // Deselection switches the editor to new-draft mode.
-            _selectedCustomer = null;
+            SelectedCustomer = null;
             DateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             Notes = "";
             OnPropertyChanged(nameof(SelectedCustomer));
         }
         else
         {
-            SelectedCustomer = Customers.FirstOrDefault(c => c.Id == value.CustomerId);
             DateText = value.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             Notes = value.Notes;
+            // Populate the editor lines BEFORE assigning SelectedCustomer: that assignment
+            // recomputes totals, which syncs the draft's lines from the editor collection.
+            // Syncing before population would wipe the stored lines.
             foreach (var line in value.Lines)
             {
                 Lines.Add(line);
                 line.PropertyChanged += OnLineChanged;
             }
+            // Drafts may reference a deactivated customer: fall back to the full lookup so
+            // the editor still resolves, saves and previews that customer's taxes.
+            SelectedCustomer = Customers.FirstOrDefault(c => c.Id == value.CustomerId)
+                ?? _customerRepository.Get(value.CustomerId);
         }
+
         OnPropertyChanged(nameof(IsDraft));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(BusinessName));
@@ -121,6 +128,10 @@ public partial class InvoiceListViewModel : ObservableObject
         _hierarchyBusy = true;
         InvoiceLineHierarchy.Apply(Lines);
         _hierarchyBusy = false;
+        // Drafts are edited through the Lines collection; keep the invoice object in sync so
+        // both the live totals and Save persist exactly what the editor shows.
+        if (SelectedInvoice is { Status: InvoiceStatus.Draft } draft)
+            draft.Lines = Lines.ToList();
         // Snapshot rows win for finalized invoices; drafts recompute from the customer's taxes.
         Totals = SelectedInvoice is null && SelectedCustomer is null
             ? null
@@ -148,6 +159,7 @@ public partial class InvoiceListViewModel : ObservableObject
             StatusMessage = "Choose a customer.";
             return;
         }
+
         if (!TryGetDate(out var date)) return;
 
         if (SelectedInvoice is { } invoice)
@@ -157,6 +169,7 @@ public partial class InvoiceListViewModel : ObservableObject
                 StatusMessage = "Finalized and paid invoices cannot be edited.";
                 return;
             }
+
             invoice.CustomerId = SelectedCustomer.Id;
             invoice.InvoiceDate = date;
             invoice.Notes = Notes;
@@ -169,6 +182,7 @@ public partial class InvoiceListViewModel : ObservableObject
                 StatusMessage = ex.Message;
                 return;
             }
+
             StatusMessage = "Invoice saved.";
         }
         else
@@ -186,6 +200,7 @@ public partial class InvoiceListViewModel : ObservableObject
             SelectedInvoice = Invoices.FirstOrDefault(i => i.Id == draft.Id);
             return;
         }
+
         Load();
         SelectedInvoice = Invoices.FirstOrDefault(i => i.Id == invoice.Id);
     }
@@ -200,24 +215,41 @@ public partial class InvoiceListViewModel : ObservableObject
         RecomputeTotals();
     }
 
+    /// <summary>Comment line: shows on the invoice but carries no amounts and never affects totals.</summary>
     [RelayCommand]
-    private void AddSummaryLine()
+    private void AddNote()
     {
         if (!IsDraft) return;
-        var line = new InvoiceLine { Description = "Summary" };
+        var line = new InvoiceLine { Kind = LineKind.Note };
         line.PropertyChanged += OnLineChanged;
         Lines.Add(line);
         RecomputeTotals();
     }
 
-    /// <summary>Demotes the line under the line above it (→ button).</summary>
+    /// <summary>Running-subtotal display line with an overline; never affects the invoice totals.</summary>
+    [RelayCommand]
+    private void AddSubtotal()
+    {
+        if (!IsDraft) return;
+        var line = new InvoiceLine { Kind = LineKind.Subtotal, Description = "Subtotal" };
+        line.PropertyChanged += OnLineChanged;
+        Lines.Add(line);
+        RecomputeTotals();
+    }
+
+    /// <summary>Demotes the line one level (→ button); never deeper than under the line above it.</summary>
     [RelayCommand]
     private void DemoteLine(InvoiceLine line)
     {
         if (!IsDraft) return;
         var index = Lines.IndexOf(line);
         if (index <= 0) return;
-        line.Level = Lines[index - 1].Level + 1;
+        var max = Lines[index - 1].Level + 1;
+        // Only normal lines can own children: demoting under a note or subtotal would
+        // silently drop the line's amount from the invoice.
+        if (Lines[index - 1].Kind != LineKind.Normal) return;
+        if (line.Level >= max) return;
+        line.Level = Math.Min(line.Level + 1, max);
         RecomputeTotals();
     }
 
@@ -248,6 +280,7 @@ public partial class InvoiceListViewModel : ObservableObject
             line.PropertyChanged += OnLineChanged;
             Lines.Add(line);
         }
+
         RecomputeTotals();
         StatusMessage = $"Imported {imported.Count} lines. Save the invoice to persist them.";
     }
@@ -262,11 +295,13 @@ public partial class InvoiceListViewModel : ObservableObject
             StatusMessage = "Only draft invoices can be finalized.";
             return;
         }
+
         if (string.IsNullOrWhiteSpace(_profileRepository.Get().Name))
         {
             StatusMessage = "Complete the business profile before finalizing.";
             return;
         }
+
         string number;
         try
         {
@@ -277,6 +312,7 @@ public partial class InvoiceListViewModel : ObservableObject
             StatusMessage = ex.Message;
             return;
         }
+
         StatusMessage = $"Finalized as {number}.";
         ReloadAndReselect(invoice.Id);
     }
@@ -294,6 +330,7 @@ public partial class InvoiceListViewModel : ObservableObject
             StatusMessage = ex.Message;
             return;
         }
+
         StatusMessage = "Invoice marked as paid.";
         ReloadAndReselect(invoice.Id);
     }
@@ -311,6 +348,7 @@ public partial class InvoiceListViewModel : ObservableObject
             StatusMessage = ex.Message;
             return;
         }
+
         StatusMessage = "Draft invoice deleted.";
         Load();
         SelectedInvoice = null;

@@ -36,8 +36,10 @@ public static class ReportFileWriters
                 {
                     cell.Value = value?.ToString() ?? "";
                 }
+
                 if (isTotals) cell.Style.Font.Bold = true;
             }
+
             row++;
         }
 

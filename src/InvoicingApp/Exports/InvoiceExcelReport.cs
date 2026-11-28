@@ -30,6 +30,7 @@ public static class InvoiceExcelReport
         {
             Cell(1, "Paid"); Cell(2, paid.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)); row++;
         }
+
         row++;
 
         Cell(1, "Billed to"); Cell(2, data.Customer.Name); row++;
@@ -40,7 +41,35 @@ public static class InvoiceExcelReport
         foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
         {
             var line = computed.Line;
-            if (line.Level > 0)
+            if (line.Kind == LineKind.Note)
+            {
+                // Comment line: descriptive only, no amounts.
+                var cell = sheet.Cell(row, 1);
+                cell.Value = line.Description;
+                cell.Style.Font.Italic = true;
+                cell.Style.Font.FontColor = XLColor.Gray;
+                row++;
+                continue;
+            }
+
+            if (line.Kind == LineKind.Subtotal)
+            {
+                // Running subtotal display: overlined label + amount, never affects the totals.
+                var label = sheet.Cell(row, 3);
+                label.Value = line.Description == "" ? "Subtotal" : line.Description;
+                label.Style.Font.Bold = true;
+                label.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                label.Style.Border.TopBorder = XLBorderStyleValues.Thin;
+                var amount = sheet.Cell(row, 4);
+                amount.Value = computed.Total;
+                amount.Style.Font.Bold = true;
+                amount.Style.NumberFormat.Format = "0.00";
+                amount.Style.Border.TopBorder = XLBorderStyleValues.Thin;
+                row++;
+                continue;
+            }
+
+            if (computed.Level > 0)
             {
                 // Child line: rolled into its summary line, so no total of its own.
                 var cell = sheet.Cell(row, 1);
@@ -48,23 +77,24 @@ public static class InvoiceExcelReport
                 cell.Style.Font.FontSize = 9;
                 cell.Style.Font.Italic = true;
                 cell.Style.Font.FontColor = XLColor.Gray;
-                cell.Style.Alignment.Indent = line.Level;
+                cell.Style.Alignment.Indent = computed.Level;
                 var quantity = sheet.Cell(row, 2);
                 quantity.Value = computed.Quantity;
                 quantity.Style.Font.Italic = true;
                 quantity.Style.Font.FontColor = XLColor.Gray;
-                Money(3, computed.UnitPrice);
-                sheet.Cell(row, 3).Style.Font.Italic = true;
-                sheet.Cell(row, 3).Style.Font.FontColor = XLColor.Gray;
+                // Child rows hide the rate: the summary line's blended price represents it.
                 row++;
                 continue;
             }
+
             Cell(1, line.Description);
-            var mainQuantity = sheet.Cell(row, 2); mainQuantity.Value = line.Quantity;
+            // Rolled-up quantity: a summary line's raw qty is only its own share, not the group's.
+            var mainQuantity = sheet.Cell(row, 2); mainQuantity.Value = computed.Quantity;
             Money(3, computed.UnitPrice);
             Money(4, computed.Total);
             row++;
         }
+
         row++;
 
         Cell(3, "Subtotal"); Money(4, data.Totals.Subtotal); row++;
@@ -72,9 +102,11 @@ public static class InvoiceExcelReport
         {
             Cell(3, InvoiceDocumentData.TaxLabel(tax)); Money(4, tax.Amount); row++;
         }
+
         Cell(3, "Total"); Money(4, data.Totals.GrandTotal); row += 2;
 
         if (data.Invoice.Notes != "") { Cell(1, "Notes"); Cell(2, data.Invoice.Notes); row++; }
+
         if (data.PaymentTermsText != "") { Cell(1, "Payment terms"); Cell(2, data.PaymentTermsText); row++; }
 
         sheet.Columns().AdjustToContents();

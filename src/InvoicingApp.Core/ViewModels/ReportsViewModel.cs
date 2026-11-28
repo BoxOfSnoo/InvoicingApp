@@ -13,7 +13,7 @@ public partial class ReportFilterItem(ReportFilterDescriptor descriptor) : Obser
     public ReportFilterDescriptor Descriptor { get; } = descriptor;
     public IReadOnlyList<string> Options => Descriptor.Options;
     public bool HasOptions => Descriptor.Options.Count > 0;
-    [ObservableProperty] private string? _value;
+    [ObservableProperty] public partial string? Value { get; set; }
 }
 
 public partial class ReportsViewModel : ObservableObject
@@ -26,10 +26,10 @@ public partial class ReportsViewModel : ObservableObject
         SelectedReport = Reports.FirstOrDefault();
     }
 
-    [ObservableProperty] private IReport? selectedReport;
-    [ObservableProperty] private IReadOnlyList<ReportFilterItem> filterItems = [];
-    [ObservableProperty] private IReadOnlyList<ReportColumn> previewColumns = [];
-    [ObservableProperty] private IReadOnlyList<IReadOnlyList<string>> previewRows = [];
+    [ObservableProperty] public partial IReport? SelectedReport { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<ReportFilterItem> FilterItems { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<ReportColumn> PreviewColumns { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<IReadOnlyList<string>> PreviewRows { get; set; } = [];
 
     /// <summary>Last run; the view uses it for exports so files always match the preview.</summary>
     public ReportResult? LastResult { get; private set; }
@@ -58,6 +58,12 @@ public partial class ReportsViewModel : ObservableObject
     private void RunReport()
     {
         if (SelectedReport is null) return;
+        // Rebuild from fresh descriptors so options added since startup (e.g. new customers)
+        // appear in the dropdowns, while keeping the user's current selections.
+        var current = FilterItems.ToDictionary(f => f.Descriptor.Key, f => f.Value);
+        FilterItems = SelectedReport.Filters
+            .Select(f => new ReportFilterItem(f) { Value = current.GetValueOrDefault(f.Key) })
+            .ToList();
         var values = FilterItems
             .Where(f => !string.IsNullOrWhiteSpace(f.Value))
             .ToDictionary(f => f.Descriptor.Key, f => f.Value);
@@ -72,6 +78,6 @@ public partial class ReportsViewModel : ObservableObject
                     : cell?.ToString() ?? "").ToList()).ToList();
     }
 
-    [ObservableProperty] private string _statusText = "";
+    [ObservableProperty] public partial string StatusText { get; set; } = "";
     public void SetStatus(string message) => StatusText = message;
 }

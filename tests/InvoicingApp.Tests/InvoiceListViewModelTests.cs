@@ -34,6 +34,82 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public void DemoteLine_UnderNoteOrSubtotal_Refused()
+    {
+        var (vm, _, customers, _, _) = Create();
+        AddCustomer(customers); // unused; keeps the editor in a consistent state
+
+        vm.AddNoteCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        var line = vm.Lines[1];
+        line.Quantity = 2;
+        line.UnitPrice = 50;
+
+        vm.DemoteLineCommand.Execute(line);
+        Assert.Equal(0, line.Level);
+
+        vm.AddSubtotalCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        var second = vm.Lines[3];
+        vm.DemoteLineCommand.Execute(second);
+        Assert.Equal(0, second.Level);
+    }
+
+    [Fact]
+    public void SelectInvoice_DeactivatedCustomer_StillResolvesAndSaves()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var customer = AddCustomer(customers);
+        customers.Add(customer);
+        var invoice = new Invoice { CustomerId = customer.Id, InvoiceDate = new DateOnly(2026, 11, 27) };
+        invoices.Add(invoice);
+
+        customer.IsActive = false;
+        customers.Update(customer);
+
+        vm.SelectedInvoice = invoice;
+        Assert.NotNull(vm.SelectedCustomer);
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("Invoice saved.", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Save_ExistingDraft_PersistsAddedLines()
+    {
+        var dbPath = SqliteDatabaseTests.TempDbPath();
+        var db = new InvoicingApp.Data.SqliteDatabase(dbPath);
+        var customers = new InvoicingApp.Data.SqliteCustomerRepository(db);
+        var taxes = new InvoicingApp.Data.SqliteTaxRepository(db);
+        var invoices = new InvoicingApp.Data.SqliteInvoiceRepository(db);
+        var customer = new Customer { Name = "Acme", HourlyRate = 85m };
+        customers.Add(customer);
+        var draft = new Invoice
+        {
+            CustomerId = customer.Id,
+            Lines = [new InvoiceLine { Description = "Existing", Quantity = 1, UnitPrice = 10m }],
+        };
+        invoices.Add(draft);
+
+        var vm = new InvoiceListViewModel(invoices, customers,
+            new InvoicingApp.Data.SqliteBusinessProfileRepository(db), taxes);
+        vm.SelectedInvoice = invoices.Get(draft.Id);
+        Assert.NotNull(vm.SelectedInvoice);
+        Assert.Single(vm.Lines);
+        vm.AddLineCommand.Execute(null);
+        Assert.Equal(2, vm.Lines.Count);
+        vm.Lines[1].Quantity = 2;
+        vm.Lines[1].UnitPrice = 50m;
+
+        // Live totals include the line added after selecting the stored draft.
+        Assert.Equal(110m, vm.Totals!.Subtotal);
+
+        vm.SaveCommand.Execute(null);
+
+        var stored = invoices.Get(draft.Id);
+        Assert.Equal(2, stored.Lines.Count);
+    }
+
+    [Fact]
     public void Save_NewDraft_AddsInvoice()
     {
         var (vm, invoices, customers, _, _) = Create();
@@ -105,17 +181,75 @@ public class InvoiceListViewModelTests
         vm.AddLineCommand.Execute(null);   // future summary
         vm.AddLineCommand.Execute(null);
         vm.AddLineCommand.Execute(null);
-        vm.Lines[1].Quantity = 2; vm.Lines[1].UnitPrice = 50;
-        vm.Lines[2].Quantity = 3; vm.Lines[2].UnitPrice = 60;
+        vm.Lines[0].UnitPrice = 56;        // the rate lives on the summary line
+        vm.Lines[1].Quantity = 2;
+        vm.Lines[2].Quantity = 3;
         vm.DemoteLineCommand.Execute(vm.Lines[2]);   // level 1 (demote bottom-up so both are direct children)
         vm.DemoteLineCommand.Execute(vm.Lines[1]);   // level 1
 
         Assert.True(vm.Lines[0].IsSummary);
         Assert.Equal(1, vm.Lines[1].Level);
         Assert.Equal(5, vm.Lines[0].DisplayQuantity);
-        Assert.Equal(56m, vm.Lines[0].DisplayUnitPrice);   // blended 280 / 5
+        Assert.Equal(56m, vm.Lines[0].DisplayUnitPrice);   // the summary's own rate
         Assert.Equal(280m, vm.Lines[0].DisplayTotal);
         Assert.Equal(280m, vm.Totals.Subtotal);      // children never add on their own
+    }
+
+    [Fact]
+    public void DemoteLine_MovesOneLevelAtATime()
+    {
+        var (vm, _, customers, _, hstId) = Create();
+        var customer = AddCustomer(customers, hstId: hstId);
+        customers.Add(customer);
+        vm.SelectedCustomer = customer;
+
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[1].Level = 2;   // line above sits two levels deep
+        vm.DemoteLineCommand.Execute(vm.Lines[2]);
+
+        Assert.Equal(1, vm.Lines[2].Level);   // one step right, not a jump to 3
+    }
+
+    [Fact]
+    public void DemoteLine_RefusedWhenAlreadyDeeperThanLineAbove()
+    {
+        var (vm, _, customers, _, hstId) = Create();
+        var customer = AddCustomer(customers, hstId: hstId);
+        customers.Add(customer);
+        vm.SelectedCustomer = customer;
+
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[1].Level = 1;
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+
+        Assert.Equal(1, vm.Lines[1].Level);   // already as deep as prev + 1 allows; → does nothing
+    }
+
+    [Fact]
+    public void LevelChange_RaisesIndentWidthNotification()
+    {
+        var line = new InvoiceLine();
+        var fired = false;
+        line.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(InvoiceLine.IndentWidth)) fired = true; };
+        line.Level = 2;
+        Assert.True(fired);
+        Assert.Equal(44, line.IndentWidth);
+    }
+
+    [Fact]
+    public void QtyRateAndRollup_RaiseDisplayTotalNotification()
+    {
+        var line = new InvoiceLine();
+        var fired = new List<string>();
+        line.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(InvoiceLine.DisplayTotal)) fired.Add(e.PropertyName); };
+        line.Quantity = 2;
+        line.UnitPrice = 85;
+        line.ComputedTotal = 170;
+        Assert.Equal(3, fired.Count);
+        Assert.Equal(170, line.DisplayTotal);
     }
 
     [Fact]
@@ -141,19 +275,57 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
-    public void AddSummaryLine_AppendsTitledLine()
+    public void AddLine_PrefillCustomerRate()
     {
         var (vm, _, customers, _, _) = Create();
         var customer = AddCustomer(customers);
         customers.Add(customer);
         vm.SelectedCustomer = customer;
 
-        vm.AddSummaryLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
 
         var line = Assert.Single(vm.Lines);
-        Assert.Equal("Summary", line.Description);
-        Assert.Equal(0, line.Level);
+        Assert.Equal(85m, line.UnitPrice);
         Assert.False(line.IsSummary);
+    }
+
+    [Fact]
+    public void AddNote_AppendsCommentLine()
+    {
+        var (vm, _, _, _, _) = Create();
+
+        vm.AddNoteCommand.Execute(null);
+
+        var line = Assert.Single(vm.Lines);
+        Assert.Equal(LineKind.Note, line.Kind);
+        Assert.Equal("", line.Description);
+        Assert.False(line.IsTotalVisible);
+    }
+
+    [Fact]
+    public void AddSubtotal_AppendsSubtotalLine()
+    {
+        var (vm, _, _, _, _) = Create();
+
+        vm.AddSubtotalCommand.Execute(null);
+
+        var line = Assert.Single(vm.Lines);
+        Assert.Equal(LineKind.Subtotal, line.Kind);
+        Assert.Equal("Subtotal", line.Description);
+        Assert.True(line.IsSubtotal);
+    }
+
+    [Fact]
+    public void DetailLine_HidesRowTotal()
+    {
+        var (vm, _, _, _, _) = Create();
+
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+
+        Assert.False(vm.Lines[1].IsTotalVisible);
+        Assert.True(vm.Lines[0].IsTotalVisible);
     }
 
     [Fact]

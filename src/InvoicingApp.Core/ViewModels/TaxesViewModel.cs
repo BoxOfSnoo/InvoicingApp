@@ -13,12 +13,12 @@ public partial class TaxesViewModel : ObservableObject
 
     public ObservableCollection<TaxDefinition> Taxes { get; } = [];
 
-    [ObservableProperty] private TaxDefinition? _selectedTax;
-    [ObservableProperty] private string _name = "";
-    [ObservableProperty] private string _rate = "";
-    [ObservableProperty] private string _registration = "";
-    [ObservableProperty] private string _provinces = "";
-    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] public partial TaxDefinition? SelectedTax { get; set; }
+    [ObservableProperty] public partial string Name { get; set; } = "";
+    [ObservableProperty] public partial string Rate { get; set; } = "";
+    [ObservableProperty] public partial string Registration { get; set; } = "";
+    [ObservableProperty] public partial string Provinces { get; set; } = "";
+    [ObservableProperty] public partial string? StatusMessage { get; set; }
 
     public TaxesViewModel(ITaxRepository repository)
     {
@@ -40,6 +40,7 @@ public partial class TaxesViewModel : ObservableObject
             Name = Rate = Registration = Provinces = "";
             return;
         }
+
         Name = value.Name;
         // Users enter tax rates as percents (13), the model stores fractions (0.13).
         Rate = (value.Rate * 100).ToString("0.###", CultureInfo.InvariantCulture);
@@ -58,12 +59,14 @@ public partial class TaxesViewModel : ObservableObject
             StatusMessage = "Name is required.";
             return;
         }
+
         decimal rate;
         if (!decimal.TryParse(Rate, NumberStyles.Number, CultureInfo.InvariantCulture, out rate) || rate < 0)
         {
             StatusMessage = "Rate must be a non-negative number.";
             return;
         }
+
         if (rate > 100)
         {
             StatusMessage = "Rate cannot exceed 100%.";
@@ -89,6 +92,7 @@ public partial class TaxesViewModel : ObservableObject
             _repository.Add(tax);
             StatusMessage = "Tax added.";
         }
+
         Load();
         SelectedTax = null;
         SelectedTax = Taxes.FirstOrDefault(t => t.Id == tax.Id);
@@ -107,6 +111,7 @@ public partial class TaxesViewModel : ObservableObject
             StatusMessage = "Cannot delete: this tax is used by a customer or a saved invoice.";
             return;
         }
+
         StatusMessage = "Tax deleted.";
         SelectedTax = null;
         Load();

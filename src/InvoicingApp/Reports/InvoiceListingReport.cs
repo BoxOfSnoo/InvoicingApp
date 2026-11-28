@@ -31,17 +31,17 @@ public sealed class InvoiceListingReport : IReport
         _invoices = invoices;
         _customers = customers;
         _taxes = taxes;
-        Filters =
-        [
-            new("customer", "Customer", customers.GetAll().Select(c => c.Name).ToList()),
-            new("year", "Year", []),
-            new("status", "Status", ["Draft", "Finalized", "Paid"]),
-        ];
     }
 
     public string Title => "Invoice Listing";
 
-    public IReadOnlyList<ReportFilterDescriptor> Filters { get; }
+    /// <summary>Built per access: the customer list must reflect customers added since startup.</summary>
+    public IReadOnlyList<ReportFilterDescriptor> Filters =>
+    [
+        new("customer", "Customer", _customers.GetAll().Select(c => c.Name).ToList()),
+        new("year", "Year", []),
+        new("status", "Status", ["Draft", "Finalized", "Paid"]),
+    ];
 
     public ReportResult Run(IReadOnlyDictionary<string, string?> values)
     {

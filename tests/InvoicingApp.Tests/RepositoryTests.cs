@@ -193,6 +193,24 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Invoice_RoundTripsLineKinds()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id, ("Work", 1m, 10m));
+        invoice.Lines.Add(new InvoiceLine { Kind = LineKind.Note, Description = "Thanks!" });
+        invoice.Lines.Add(new InvoiceLine { Kind = LineKind.Subtotal, Description = "So far" });
+        Invoices.Update(invoice);
+
+        var loaded = Invoices.Get(invoice.Id)!;
+        Assert.Equal(3, loaded.Lines.Count);
+        Assert.Equal(LineKind.Normal, loaded.Lines[0].Kind);
+        Assert.Equal(LineKind.Note, loaded.Lines[1].Kind);
+        Assert.Equal("Thanks!", loaded.Lines[1].Description);
+        Assert.Equal(LineKind.Subtotal, loaded.Lines[2].Kind);
+        Assert.Equal("So far", loaded.Lines[2].Description);
+    }
+
+    [Fact]
     public void InvoiceUpdate_ReplacesLines()
     {
         var customer = NewCustomer("Acme");

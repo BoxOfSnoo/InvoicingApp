@@ -9,8 +9,12 @@ indent_style = space
 indent_size = 4
 
 [*.cs]
-# Block ifs: never bare. Always braces.
+# Control blocks (if/else, for, foreach, while, do, lock, using): never bare. Always braces.
 dotnet_style_prefer_braces = always:error
+
+# Blank line required AFTER a block before the next statement (IDE2003).
+dotnet_style_allow_statement_immediately_after_block_experimental = false
+dotnet_diagnostic.IDE2003.severity = warning
 
 # Formatting
 csharp_new_line_before_open_brace = all
@@ -24,9 +28,9 @@ csharp_new_line_before_finally = true
 csharp_style_expression_bodied_methods = when_on_single_line:suggestion
 csharp_style_expression_bodied_properties = true:suggestion
 
-# Blank lines before and after blocks (if/foreach/try/using): no Roslyn
-# formatting key exists for this — code-review convention, kept here as
-# the recorded preference.
+# Blank line BEFORE a block: no Roslyn formatting key exists (IDE2003 only
+# enforces after-block) — code-review convention, kept here as the
+# recorded preference.
 
 [*.{csproj,slnx}]
 indent_size = 2

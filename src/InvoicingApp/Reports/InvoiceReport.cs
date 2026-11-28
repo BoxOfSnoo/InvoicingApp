@@ -117,14 +117,27 @@ public static class InvoiceReport
                 foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
                 {
                     var line = computed.Line;
-                    if (line.Level > 0)
+                    if (line.Kind == LineKind.Note)
+                    {
+                        AppendNoteRow(table, computed);
+                        continue;
+                    }
+
+                    if (line.Kind == LineKind.Subtotal)
+                    {
+                        AppendSubtotalRow(table, computed);
+                        continue;
+                    }
+
+                    if (computed.Level > 0)
                     {
                         AppendChildRow(table, computed);
                         continue;
                     }
+
                     var description = table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
                         .Text(line.Description);
-                    if (line.IsSummary)
+                    if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
                         .Text(Number(computed.Quantity));
@@ -197,13 +210,26 @@ public static class InvoiceReport
                 {
                     var line = computed.Line;
                     var background = index % 2 == 1 ? Colors.Grey.Lighten5 : Colors.White;
+                    if (line.Kind == LineKind.Note)
+                    {
+                        AppendNoteRow(table, computed, background);
+                        continue;
+                    }
+
+                    if (line.Kind == LineKind.Subtotal)
+                    {
+                        AppendSubtotalRow(table, computed, background);
+                        continue;
+                    }
+
                     if (line.Level > 0)
                     {
                         AppendChildRow(table, computed, background);
                         continue;
                     }
+
                     var description = table.Cell().Background(background).Padding(5).Text(line.Description);
-                    if (line.IsSummary)
+                    if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().Background(background).Padding(5).Text(Number(computed.Quantity));
                     table.Cell().Background(background).Padding(5).AlignRight().Text(Money(computed.UnitPrice));
@@ -268,13 +294,26 @@ public static class InvoiceReport
                 foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
                 {
                     var line = computed.Line;
-                    if (line.Level > 0)
+                    if (line.Kind == LineKind.Note)
+                    {
+                        AppendNoteRow(table, computed);
+                        continue;
+                    }
+
+                    if (line.Kind == LineKind.Subtotal)
+                    {
+                        AppendSubtotalRow(table, computed);
+                        continue;
+                    }
+
+                    if (computed.Level > 0)
                     {
                         AppendChildRow(table, computed);
                         continue;
                     }
+
                     var description = table.Cell().PaddingVertical(7).Text(line.Description);
-                    if (line.IsSummary)
+                    if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().PaddingVertical(7).Text(Number(computed.Quantity));
                     table.Cell().PaddingVertical(7).AlignRight().Text(Money(computed.UnitPrice));
@@ -352,13 +391,26 @@ public static class InvoiceReport
                 {
                     var line = computed.Line;
                     var background = index % 2 == 1 ? Colors.Grey.Lighten4 : Colors.White;
+                    if (line.Kind == LineKind.Note)
+                    {
+                        AppendNoteRow(table, computed, background);
+                        continue;
+                    }
+
+                    if (line.Kind == LineKind.Subtotal)
+                    {
+                        AppendSubtotalRow(table, computed, background);
+                        continue;
+                    }
+
                     if (line.Level > 0)
                     {
                         AppendChildRow(table, computed, background);
                         continue;
                     }
+
                     var description = table.Cell().Background(background).Padding(6).Text(line.Description);
-                    if (line.IsSummary)
+                    if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().Background(background).Padding(6).Text(Number(computed.Quantity));
                     table.Cell().Background(background).Padding(6).AlignRight().Text(Money(computed.UnitPrice));
@@ -423,13 +475,26 @@ public static class InvoiceReport
                 foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
                 {
                     var line = computed.Line;
-                    if (line.Level > 0)
+                    if (line.Kind == LineKind.Note)
+                    {
+                        AppendNoteRow(table, computed, bordered: true);
+                        continue;
+                    }
+
+                    if (line.Kind == LineKind.Subtotal)
+                    {
+                        AppendSubtotalRow(table, computed, bordered: true);
+                        continue;
+                    }
+
+                    if (computed.Level > 0)
                     {
                         AppendChildRow(table, computed, bordered: true);
                         continue;
                     }
+
                     var description = table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(line.Description);
-                    if (line.IsSummary)
+                    if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(Number(computed.Quantity));
                     table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignRight().Text(Money(computed.UnitPrice));
@@ -456,7 +521,7 @@ public static class InvoiceReport
         });
     }
 
-    /// <summary>Child line row: indented description plus qty and price for reference — the amount rolls into the summary, so no total.</summary>
+    /// <summary>Child line row: indented description plus qty — the rate is represented by the summary line, the amount rolls into it, so no price or total.</summary>
     private static void AppendChildRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false)
     {
         var line = computed.Line;
@@ -466,11 +531,46 @@ public static class InvoiceReport
             return background is { } bg ? c.Background(bg) : c;
         }
 
-        Cell().PaddingVertical(1).PaddingLeft(12 + line.Level * 10).Text(line.Description)
+        Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.Description)
             .FontSize(8).FontColor(Colors.Grey.Darken1);
         Cell().PaddingVertical(1).Text(Number(computed.Quantity)).FontSize(8).FontColor(Colors.Grey.Darken1);
-        Cell().PaddingVertical(1).AlignRight().Text(Money(computed.UnitPrice)).FontSize(8).FontColor(Colors.Grey.Darken1);
         Cell();
+        Cell();
+    }
+
+    /// <summary>Note row: an italic grey comment — no qty, rate or total.</summary>
+    private static void AppendNoteRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false)
+    {
+        var line = computed.Line;
+        IContainer Cell()
+        {
+            var c = bordered ? table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2) : table.Cell();
+            return background is { } bg ? c.Background(bg) : c;
+        }
+
+        Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.Description)
+            .FontSize(8).Italic().FontColor(Colors.Grey.Darken1);
+        Cell();
+        Cell();
+        Cell();
+    }
+
+    /// <summary>Subtotal row: running total of the main lines above, drawn with an overline (top border).</summary>
+    private static void AppendSubtotalRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false)
+    {
+        var line = computed.Line;
+        IContainer Cell()
+        {
+            var c = bordered ? table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2) : table.Cell();
+            return background is { } bg ? c.Background(bg) : c;
+        }
+
+        Cell();
+        Cell();
+        Cell().BorderTop(0.75f).BorderColor(Colors.Grey.Lighten1).PaddingTop(3).AlignRight()
+            .Text(line.Description == "" ? "Subtotal" : line.Description).SemiBold();
+        Cell().BorderTop(0.75f).BorderColor(Colors.Grey.Lighten1).PaddingTop(3).AlignRight()
+            .Text(Money(computed.Total)).Bold();
     }
 
     private static void LineTableColumns(TableDescriptor table)

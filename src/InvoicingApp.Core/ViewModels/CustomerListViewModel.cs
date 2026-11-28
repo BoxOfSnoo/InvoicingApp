@@ -11,12 +11,12 @@ public partial class TaxCheckItem : ObservableObject
 {
     public TaxDefinition Tax { get; }
     public string Label => $"{Tax.Name} ({(Tax.Rate * 100).ToString("0.###", CultureInfo.InvariantCulture)}%)";
-    [ObservableProperty] private bool _isChecked;
+    [ObservableProperty] public partial bool IsChecked { get; set; }
 
     public TaxCheckItem(TaxDefinition tax, bool isChecked)
     {
         Tax = tax;
-        _isChecked = isChecked;
+        IsChecked = isChecked;
     }
 }
 
@@ -29,15 +29,15 @@ public partial class CustomerListViewModel : ObservableObject
     public ObservableCollection<Customer> Customers { get; } = [];
     public ObservableCollection<TaxCheckItem> TaxChecks { get; } = [];
 
-    [ObservableProperty] private Customer? _selectedCustomer;
-    [ObservableProperty] private string _name = "";
-    [ObservableProperty] private string _address = "";
-    [ObservableProperty] private string _email = "";
-    [ObservableProperty] private string _hourlyRate = "";
-    [ObservableProperty] private string _paymentTerms = "Due on receipt";
-    [ObservableProperty] private string _province = "";
-    [ObservableProperty] private bool _isActive = true;
-    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] public partial Customer? SelectedCustomer { get; set; }
+    [ObservableProperty] public partial string Name { get; set; } = "";
+    [ObservableProperty] public partial string Address { get; set; } = "";
+    [ObservableProperty] public partial string Email { get; set; } = "";
+    [ObservableProperty] public partial string HourlyRate { get; set; } = "";
+    [ObservableProperty] public partial string PaymentTerms { get; set; } = "Due on receipt";
+    [ObservableProperty] public partial string Province { get; set; } = "";
+    [ObservableProperty] public partial bool IsActive { get; set; } = true;
+    [ObservableProperty] public partial string? StatusMessage { get; set; }
 
     /// <summary>Payment terms options maintained in the business profile; the first is the default.</summary>
     public IReadOnlyList<string> PaymentTermsOptions =>
@@ -93,6 +93,7 @@ public partial class CustomerListViewModel : ObservableObject
             foreach (var check in TaxChecks)
                 check.IsChecked = value.TaxIds.Contains(check.Tax.Id);
         }
+
         _loadingCustomer = false;
     }
 
@@ -121,6 +122,7 @@ public partial class CustomerListViewModel : ObservableObject
             StatusMessage = "Name is required.";
             return;
         }
+
         if (!TryRate(HourlyRate, "Hourly rate", out var hourly)) return;
 
         var customer = new Customer
@@ -146,6 +148,7 @@ public partial class CustomerListViewModel : ObservableObject
             _repository.Add(customer);
             StatusMessage = "Customer added.";
         }
+
         Load();
         SelectedCustomer = Customers.FirstOrDefault(c => c.Id == customer.Id);
     }
@@ -163,6 +166,7 @@ public partial class CustomerListViewModel : ObservableObject
             StatusMessage = "Cannot delete: this customer appears on existing invoices. Deactivate it instead.";
             return;
         }
+
         StatusMessage = "Customer deleted.";
         SelectedCustomer = null;
         Load();

@@ -27,4 +27,18 @@ public sealed class SqliteDatabase
         command.ExecuteNonQuery();
         return connection;
     }
+
+    /// <summary>Consistent backup of a database file: SQLite's own VACUUM INTO, safe while other
+    /// connections are open, unlike a raw file copy which can catch a write mid-flight.</summary>
+    public static void BackupTo(string sourcePath, string targetPath)
+    {
+        System.IO.File.Delete(targetPath);
+        using var connection = new SqliteConnection(
+            new SqliteConnectionStringBuilder { DataSource = sourcePath, Mode = SqliteOpenMode.ReadOnly }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        // VACUUM INTO refuses an existing target, hence the delete above.
+        command.CommandText = $"VACUUM INTO '{targetPath.Replace("'", "''")}'";
+        command.ExecuteNonQuery();
+    }
 }

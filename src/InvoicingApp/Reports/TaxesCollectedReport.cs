@@ -22,16 +22,16 @@ public sealed class TaxesCollectedReport : IReport
         _invoices = invoices;
         _customers = customers;
         _taxes = taxes;
-        Filters =
-        [
-            new("customer", "Customer", customers.GetAll().Select(c => c.Name).ToList()),
-            new("year", "Year", []),
-        ];
     }
 
     public string Title => "Taxes Collected";
 
-    public IReadOnlyList<ReportFilterDescriptor> Filters { get; }
+    /// <summary>Built per access: the customer list must reflect customers added since startup.</summary>
+    public IReadOnlyList<ReportFilterDescriptor> Filters =>
+    [
+        new("customer", "Customer", _customers.GetAll().Select(c => c.Name).ToList()),
+        new("year", "Year", []),
+    ];
 
     public ReportResult Run(IReadOnlyDictionary<string, string?> values)
     {
@@ -87,6 +87,7 @@ public sealed class TaxesCollectedReport : IReport
                 row.Add(has ? name : "");
                 row.Add(has ? amount : 0m);
             }
+
             rows.Add(row);
         }
 
@@ -99,6 +100,7 @@ public sealed class TaxesCollectedReport : IReport
             else
                 totalsRow.Add("");
         }
+
         rows.Add(totalsRow);
 
         return new ReportResult(Title, columns, rows, HasTotalsRow: true);

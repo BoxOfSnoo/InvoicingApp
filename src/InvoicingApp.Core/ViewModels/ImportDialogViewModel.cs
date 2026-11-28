@@ -14,11 +14,11 @@ public partial class ImportDialogViewModel : ObservableObject
 
     public IReadOnlyList<string> Headers => _preview?.Headers ?? [];
 
-    [ObservableProperty] private int _descriptionIndex = -1;
-    [ObservableProperty] private int _quantityIndex = -1;
-    [ObservableProperty] private int _unitPriceIndex = -1;
-    [ObservableProperty] private IReadOnlyList<string> _validationReport = [];
-    [ObservableProperty] private IReadOnlyList<InvoiceLine>? _importedLines;
+    [ObservableProperty] public partial int DescriptionIndex { get; set; } = -1;
+    [ObservableProperty] public partial int QuantityIndex { get; set; } = -1;
+    [ObservableProperty] public partial int UnitPriceIndex { get; set; } = -1;
+    [ObservableProperty] public partial IReadOnlyList<string> ValidationReport { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<InvoiceLine>? ImportedLines { get; set; }
 
     public bool HasResult => ImportedLines is not null;
 
@@ -34,6 +34,7 @@ public partial class ImportDialogViewModel : ObservableObject
             ValidationReport = [$"Could not read {FileName}: {ex.Message}"];
             return;
         }
+
         var suggested = ColumnMapping.Suggest(_preview.Headers);
         DescriptionIndex = suggested.Description;
         QuantityIndex = suggested.Quantity;

@@ -18,8 +18,11 @@ public static class InvoiceTotalsCalculator
         // Children roll into their summary line; only main-level lines add to the subtotal.
         // Pure computation: no model properties are touched, so no change events fire.
         var computed = InvoiceLineHierarchy.Compute(lines);
-        // Subtotal is rounded too so the printed columns add up exactly.
-        var subtotal = Round(computed.Where(c => c.Line.Level == 0).Sum(c => c.Total));
+        // Subtotal is rounded too so the printed columns add up exactly. Notes and subtotal
+        // display lines never contribute.
+        var subtotal = Round(computed
+            .Where(c => c.Level == 0 && c.Line.Kind == LineKind.Normal)
+            .Sum(c => c.Total));
         var applied = taxes.Select(t => new InvoiceTax
         {
             Name = t.Name,

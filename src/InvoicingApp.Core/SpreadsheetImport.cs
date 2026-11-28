@@ -53,8 +53,10 @@ public static class SpreadsheetReader
     {
         // CsvHelper v34: factory + options object, no Configuration namespace.
         using var csv = CsvReader.FromFile(path, new CsvReaderOptions { SkipEmptyLines = true });
+        // CsvHelper v34 ReadHeader() returns void; a headerless/empty file leaves Headers null,
+        // which the mapping step reports as a missing description column.
         csv.ReadHeader();
-        var headers = csv.Headers!.ToList();
+        var headers = csv.Headers is string[] present ? present.ToList() : [];
         var rows = new List<ImportRow>();
         while (csv.Read())
             rows.Add(new ImportRow(rows.Count + 2,
@@ -66,7 +68,7 @@ public static class SpreadsheetReader
 public static class InvoiceImporter
 {
     /// <summary>Validates every row; invalid rows are reported with reasons and skipped.
-    /// Unmapped quantity defaults to 1, unmapped unit price to 0 (the dialog supplies the customer rate).</summary>
+    /// Unmapped quantity defaults to 1, unmapped unit price to 0 (set the rate per line after import).</summary>
     public static (IReadOnlyList<InvoiceLine> Lines, IReadOnlyList<string> Errors) Import(
         ImportPreview preview, ColumnMapping mapping)
     {
@@ -84,6 +86,7 @@ public static class InvoiceImporter
                 errors.Add($"Row {row.Number}: description is empty.");
                 continue;
             }
+
             var quantity = 1m;
             if (mapping.Quantity >= 0
                 && !TryDecimal(Cell(mapping.Quantity), out quantity))
@@ -91,6 +94,7 @@ public static class InvoiceImporter
                 errors.Add($"Row {row.Number}: quantity is not a number.");
                 continue;
             }
+
             var unitPrice = 0m;
             if (mapping.UnitPrice >= 0
                 && !TryDecimal(Cell(mapping.UnitPrice), out unitPrice))
@@ -98,8 +102,10 @@ public static class InvoiceImporter
                 errors.Add($"Row {row.Number}: unit price is not a number.");
                 continue;
             }
+
             lines.Add(new InvoiceLine { Description = description, Quantity = quantity, UnitPrice = unitPrice });
         }
+
         return (lines, errors);
     }
 

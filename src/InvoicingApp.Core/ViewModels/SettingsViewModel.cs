@@ -14,15 +14,15 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>App database file location, shown so the user can back it up.</summary>
     public string DatabasePath { get; }
 
-    [ObservableProperty] private string _host = "";
-    [ObservableProperty] private string _port = "5432";
-    [ObservableProperty] private string _database = "";
-    [ObservableProperty] private string _user = "";
-    [ObservableProperty] private string _password = "";
-    [ObservableProperty] private string _script = SolidtimeDefaults.Script;
-    [ObservableProperty] private string? _statusMessage;
-    [ObservableProperty] private string _selectedTheme = AppSettings.InvoiceThemes[0];
-    [ObservableProperty] private string _nextInvoiceNumberText = "1";
+    [ObservableProperty] public partial string Host { get; set; } = "";
+    [ObservableProperty] public partial string Port { get; set; } = "5432";
+    [ObservableProperty] public partial string Database { get; set; } = "";
+    [ObservableProperty] public partial string User { get; set; } = "";
+    [ObservableProperty] public partial string Password { get; set; } = "";
+    [ObservableProperty] public partial string Script { get; set; } = SolidtimeDefaults.Script;
+    [ObservableProperty] public partial string? StatusMessage { get; set; }
+    [ObservableProperty] public partial string SelectedTheme { get; set; } = AppSettings.InvoiceThemes[0];
+    [ObservableProperty] public partial string NextInvoiceNumberText { get; set; } = "1";
 
     /// <summary>Theme names shown in the Invoice tab's selection list.</summary>
     public static string[] Themes => AppSettings.InvoiceThemes;
@@ -63,6 +63,7 @@ public partial class SettingsViewModel : ObservableObject
             StatusMessage = "Port must be a number.";
             return;
         }
+
         _repository.Save(new AppSettings
         {
             SolidtimeHost = Host.Trim(),
@@ -85,6 +86,7 @@ public partial class SettingsViewModel : ObservableObject
             StatusMessage = "Next invoice number must be a whole number of 1 or more.";
             return;
         }
+
         _repository.SetNextInvoiceNumber(number);
         StatusMessage = $"Next invoice will be {number:00000}.";
     }
@@ -99,7 +101,6 @@ public partial class SettingsViewModel : ObservableObject
         }
         // Tests the saved settings so the tested state is the persisted state.
         SaveCommand.Execute(null);
-        if (StatusMessage == "Port must be a number.") return;
         var error = _solidtime.TestConnection(new SolidtimeSettings(
             Host.Trim(), port, Database.Trim(), User.Trim(), Password, Script));
         StatusMessage = error is null ? "Connection succeeded." : $"Connection failed: {error}";

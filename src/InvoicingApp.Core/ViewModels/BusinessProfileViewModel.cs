@@ -7,12 +7,12 @@ public partial class BusinessProfileViewModel : ObservableObject
 {
     private readonly IBusinessProfileRepository _repository;
 
-    [ObservableProperty] private string _name = "";
-    [ObservableProperty] private string _address = "";
-    [ObservableProperty] private string _email = "";
-    [ObservableProperty] private string _phone = "";
-    [ObservableProperty] private string _paymentTermsOptions = "";
-    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] public partial string Name { get; set; } = "";
+    [ObservableProperty] public partial string Address { get; set; } = "";
+    [ObservableProperty] public partial string Email { get; set; } = "";
+    [ObservableProperty] public partial string Phone { get; set; } = "";
+    [ObservableProperty] public partial string PaymentTermsOptions { get; set; } = "";
+    [ObservableProperty] public partial string? StatusMessage { get; set; }
 
     /// <summary>Finalization/export requires a business name on file.</summary>
     public bool IsComplete => !string.IsNullOrWhiteSpace(Name);
