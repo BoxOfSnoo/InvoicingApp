@@ -87,5 +87,15 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         invoice.PaymentDate = paymentDate;
     }
 
+    public void Reopen(int id)
+    {
+        var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
+        if (invoice.Status != InvoiceStatus.Finalized)
+            throw new InvalidOperationException("Only finalized invoices can be reopened.");
+        invoice.Status = InvoiceStatus.Draft;
+        invoice.Number = null;
+        invoice.Taxes = [];
+    }
+
     public bool NumberExists(string number) => _invoices.Any(i => i.Number == number);
 }

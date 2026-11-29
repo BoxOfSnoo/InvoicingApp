@@ -57,22 +57,23 @@ public class InvoiceExcelReportTests : IDisposable
 
         Assert.Equal("Subtotal", sheet.Cell(15, 3).GetString());
         Assert.Equal(data.Totals.Subtotal, sheet.Cell(15, 4).GetValue<decimal>());
-        Assert.Equal("GST", sheet.Cell(16, 3).GetString());
+        Assert.Equal("GST (5%)", sheet.Cell(16, 3).GetString());
         Assert.Equal(data.Totals.Taxes[0].Amount, sheet.Cell(16, 4).GetValue<decimal>());
-        Assert.Equal("PST (No. PST-001)", sheet.Cell(17, 3).GetString());
+        Assert.Equal("PST (7%)", sheet.Cell(17, 3).GetString());
         Assert.Equal(data.Totals.Taxes[1].Amount, sheet.Cell(17, 4).GetValue<decimal>());
         Assert.Equal("Total", sheet.Cell(18, 3).GetString());
         Assert.Equal(data.Totals.GrandTotal, sheet.Cell(18, 4).GetValue<decimal>());
-        Assert.Equal("Notes", sheet.Cell(20, 1).GetString());
-        Assert.Equal("Payment terms", sheet.Cell(21, 1).GetString());
-        Assert.Equal("Net 30", sheet.Cell(21, 2).GetString()); // profile terms: customer's are blank
+        Assert.Equal("PST registration: PST-001", sheet.Cell(20, 1).GetString());
+        Assert.Equal("Notes", sheet.Cell(21, 1).GetString());
+        Assert.Equal("Payment terms", sheet.Cell(22, 1).GetString());
+        Assert.Equal("Net 30", sheet.Cell(22, 2).GetString()); // profile terms: customer's are blank
     }
 
     [Fact]
     public void Generate_WritesRolledUpQuantityForSummaryLine()
     {
         var data = Sample(1m, 100m);
-        // Summary owns the rate; its own qty plus children (1 + 2 + 3 = 6) is what exports must show.
+        // Summary owns the rate; children only (2 + 3 = 5) is what exports must show.
         data.Invoice.Lines.Add(new InvoiceLine
         {
             Description = "Website work",
@@ -88,8 +89,8 @@ public class InvoiceExcelReportTests : IDisposable
         using var workbook = new XLWorkbook(path);
         var sheet = workbook.Worksheets.First();
         // Line rows start at 13: plain line, then the summary with the rolled-up qty and total.
-        Assert.Equal(6m, sheet.Cell(14, 2).GetValue<decimal>());
-        Assert.Equal(336m, sheet.Cell(14, 4).GetValue<decimal>());
+        Assert.Equal(5m, sheet.Cell(14, 2).GetValue<decimal>());
+        Assert.Equal(280m, sheet.Cell(14, 4).GetValue<decimal>());
     }
 
     [Fact]
@@ -122,10 +123,18 @@ public class InvoiceExcelReportTests : IDisposable
     }
 
     [Fact]
-    public void TaxLabel_ShowsRegistrationWhenPresent()
+    public void TaxLabel_ShowsPercentage_RegistrationsInFooterLines()
     {
-        Assert.Equal("HST", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "" }));
-        Assert.Equal("HST (No. RT0001)", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }));
+        Assert.Equal("HST (13%)", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }));
+        Assert.Equal("GST (5%)", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "GST", Rate = 0.05m, Registration = "" }));
+
+        var invoice = new Invoice { Taxes = [new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "84561 9270 RT0001" }] };
+        var data = new InvoiceDocumentData(
+            new BusinessProfile { Name = "AYS" },
+            new Customer { Name = "Acme" },
+            invoice,
+            new InvoiceTotals(0m, invoice.Taxes, 0m));
+        Assert.Equal(["HST registration: 84561 9270 RT0001"], data.RegistrationLines);
     }
 
     [Fact]

@@ -48,6 +48,9 @@ public interface IInvoiceRepository
     string Finalize(int id);
     /// <summary>Throws when the invoice is not finalized.</summary>
     void MarkPaid(int id, DateOnly paymentDate);
+
+    /// <summary>Reverse of Finalize: back to draft, number released, tax snapshot dropped.</summary>
+    void Reopen(int id);
     bool NumberExists(string number);
 }
 

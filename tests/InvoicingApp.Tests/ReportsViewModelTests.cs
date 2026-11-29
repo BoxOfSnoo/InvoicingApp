@@ -88,4 +88,20 @@ public class ReportsViewModelTests
         Assert.Equal(1, two.RunCalls);   // run on selection change; ctor ran "one" instead
         Assert.Equal(1, one.RunCalls);
     }
+
+    [Fact]
+    public void SelectingReportsNavItem_RerunsReport()
+    {
+        var fake = new FakeReport("One", Result());
+        var reports = new ReportsViewModel([fake]);
+        var invoices = new InvoiceListViewModel(
+            new Fakes.FakeInvoiceRepository(new Fakes.FakeCustomerRepository(), new Fakes.FakeTaxRepository()),
+            new Fakes.FakeCustomerRepository(), new FakeBusinessProfileRepository(),
+            new Fakes.FakeTaxRepository());
+        var mw = new MainWindowViewModel(invoices, reports, null!, null!);
+
+        mw.SelectedNavItem = mw.NavItems[1];   // Reports
+
+        Assert.Equal(2, fake.RunCalls);   // once in ReportsViewModel ctor, once on nav
+    }
 }

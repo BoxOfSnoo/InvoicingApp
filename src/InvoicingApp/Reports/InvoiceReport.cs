@@ -52,8 +52,16 @@ public static class InvoiceReport
 
     private static void FooterNotes(IContainer container, InvoiceDocumentData data)
     {
-        if (data.Invoice.Notes != "")
-            container.Text($"Notes: {data.Invoice.Notes}");
+        if (data.Invoice.Notes == "" && data.RegistrationLines.Count == 0)
+            return;
+        container.Column(footer =>
+        {
+            footer.Spacing(2);
+            if (data.Invoice.Notes != "")
+                footer.Item().Text($"Notes: {data.Invoice.Notes}");
+            foreach (var registration in data.RegistrationLines)
+                footer.Item().Text(registration);
+        });
     }
 
     /// <summary>Subtotal and per-tax rows of the totals block, aligned to the line table's last two columns.</summary>
@@ -99,6 +107,8 @@ public static class InvoiceReport
             });
             if (data.Invoice.PaymentDate is { } paid)
                 column.Item().AlignRight().Text($"Paid: {paid:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
+            if (data.PaymentTermsText != "")
+                column.Item().AlignRight().Text($"Payment terms: {data.PaymentTermsText}").FontColor(Colors.Grey.Darken1);
 
             column.Item().PaddingTop(6).Text("BILLED TO").FontSize(8).FontColor(Colors.Grey.Darken2);
             column.Item().Text(data.Customer.Name).SemiBold();
@@ -111,8 +121,11 @@ public static class InvoiceReport
                 table.Header(header =>
                 {
                     foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                        header.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingBottom(4)
-                            .Text(label).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    {
+                        IContainer cell = header.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingBottom(4);
+                        if (label != "Description") cell = cell.AlignRight();
+                        cell.Text(label).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    }
                 });
                 foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
                 {
@@ -140,7 +153,7 @@ public static class InvoiceReport
                     if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
-                        .Text(Number(computed.Quantity));
+                        .AlignRight().Text(Number(computed.Quantity));
                     table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
                         .AlignRight().Text(Money(computed.UnitPrice));
                     table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
@@ -204,7 +217,11 @@ public static class InvoiceReport
                 table.Header(header =>
                 {
                     foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                        header.Cell().Background(Colors.Grey.Lighten3).Padding(5).Text(label).FontSize(8).SemiBold();
+                    {
+                        IContainer cell = header.Cell().Background(Colors.Grey.Lighten3).Padding(5);
+                        if (label != "Description") cell = cell.AlignRight();
+                        cell.Text(label).FontSize(8).SemiBold();
+                    }
                 });
                 foreach (var (computed, index) in InvoiceLineHierarchy.Compute(data.Invoice.Lines).Select((c, i) => (c, i)))
                 {
@@ -231,7 +248,7 @@ public static class InvoiceReport
                     var description = table.Cell().Background(background).Padding(5).Text(line.Description);
                     if (computed.IsSummary)
                         description.SemiBold();
-                    table.Cell().Background(background).Padding(5).Text(Number(computed.Quantity));
+                    table.Cell().Background(background).Padding(5).AlignRight().Text(Number(computed.Quantity));
                     table.Cell().Background(background).Padding(5).AlignRight().Text(Money(computed.UnitPrice));
                     table.Cell().Background(background).Padding(5).AlignRight().Text(Money(computed.Total));
                 }
@@ -288,8 +305,12 @@ public static class InvoiceReport
                 table.Header(header =>
                 {
                     foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                        header.Cell().PaddingVertical(6).Text(label).FontSize(8)
+                    {
+                        IContainer cell = header.Cell().PaddingVertical(6);
+                        if (label != "Description") cell = cell.AlignRight();
+                        cell.Text(label).FontSize(8)
                             .FontColor(Colors.Grey.Darken2).LetterSpacing(1);
+                    }
                 });
                 foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
                 {
@@ -315,7 +336,7 @@ public static class InvoiceReport
                     var description = table.Cell().PaddingVertical(7).Text(line.Description);
                     if (computed.IsSummary)
                         description.SemiBold();
-                    table.Cell().PaddingVertical(7).Text(Number(computed.Quantity));
+                    table.Cell().PaddingVertical(7).AlignRight().Text(Number(computed.Quantity));
                     table.Cell().PaddingVertical(7).AlignRight().Text(Money(computed.UnitPrice));
                     table.Cell().PaddingVertical(7).AlignRight().Text(Money(computed.Total));
                 }
@@ -384,8 +405,11 @@ public static class InvoiceReport
                 table.Header(header =>
                 {
                     foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                        header.Cell().Background(Colors.Grey.Darken3).Padding(6)
-                            .Text(label).FontSize(8).SemiBold().FontColor(Colors.White);
+                    {
+                        IContainer cell = header.Cell().Background(Colors.Grey.Darken3).Padding(6);
+                        if (label != "Description") cell = cell.AlignRight();
+                        cell.Text(label).FontSize(8).SemiBold().FontColor(Colors.White);
+                    }
                 });
                 foreach (var (computed, index) in InvoiceLineHierarchy.Compute(data.Invoice.Lines).Select((c, i) => (c, i)))
                 {
@@ -412,7 +436,7 @@ public static class InvoiceReport
                     var description = table.Cell().Background(background).Padding(6).Text(line.Description);
                     if (computed.IsSummary)
                         description.SemiBold();
-                    table.Cell().Background(background).Padding(6).Text(Number(computed.Quantity));
+                    table.Cell().Background(background).Padding(6).AlignRight().Text(Number(computed.Quantity));
                     table.Cell().Background(background).Padding(6).AlignRight().Text(Money(computed.UnitPrice));
                     table.Cell().Background(background).Padding(6).AlignRight().Text(Money(computed.Total));
                 }
@@ -469,8 +493,12 @@ public static class InvoiceReport
                 table.Header(header =>
                 {
                     foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                        header.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2)
-                            .Background(Colors.Grey.Lighten2).Padding(4).Text(label).SemiBold();
+                    {
+                        IContainer cell = header.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2)
+                            .Background(Colors.Grey.Lighten2).Padding(4);
+                        if (label != "Description") cell = cell.AlignRight();
+                        cell.Text(label).SemiBold();
+                    }
                 });
                 foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
                 {
@@ -496,7 +524,7 @@ public static class InvoiceReport
                     var description = table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(line.Description);
                     if (computed.IsSummary)
                         description.SemiBold();
-                    table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(Number(computed.Quantity));
+                    table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignRight().Text(Number(computed.Quantity));
                     table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignRight().Text(Money(computed.UnitPrice));
                     table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignRight().Text(Money(computed.Total));
                 }
@@ -517,6 +545,8 @@ public static class InvoiceReport
                     footer.Item().Text($"Payment terms: {data.PaymentTermsText}");
                 if (data.Invoice.Notes != "")
                     footer.Item().Text($"Notes: {data.Invoice.Notes}");
+                foreach (var registration in data.RegistrationLines)
+                    footer.Item().Text(registration);
             });
         });
     }
@@ -533,7 +563,7 @@ public static class InvoiceReport
 
         Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.Description)
             .FontSize(8).FontColor(Colors.Grey.Darken1);
-        Cell().PaddingVertical(1).Text(Number(computed.Quantity)).FontSize(8).FontColor(Colors.Grey.Darken1);
+        Cell().PaddingVertical(1).AlignRight().Text(Number(computed.Quantity)).FontSize(8).FontColor(Colors.Grey.Darken1);
         Cell();
         Cell();
     }

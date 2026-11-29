@@ -16,11 +16,10 @@ public class DecimalConverter : IValueConverter
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var text = value as string;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return AvaloniaProperty.UnsetValue;
-        }
+        // shortcut: an empty box must push 0, not UnsetValue — Avalonia flags UnsetValue on a
+        // TwoWay source update as a validation error shown on the TextBox.
+        if (value is not string text || string.IsNullOrWhiteSpace(text))
+            return 0m;
 
         if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var invariant)
             || decimal.TryParse(text, NumberStyles.Number, CultureInfo.CurrentCulture, out invariant))

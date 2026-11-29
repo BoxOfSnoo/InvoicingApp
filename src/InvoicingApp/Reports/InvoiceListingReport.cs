@@ -97,7 +97,11 @@ public sealed class InvoiceListingReport : IReport
                         table.Header(header =>
                         {
                             foreach (var col in result.Columns)
-                                header.Cell().Text(col.Header).Bold();
+                            {
+                                IContainer cell = header.Cell();
+                                if (col.IsMoney) cell = cell.AlignRight();
+                                cell.Text(col.Header).Bold();
+                            }
                         });
                         foreach (var cells in result.Rows)
                         {

@@ -20,8 +20,20 @@ public class DecimalConverterTests
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
+    public void ConvertBack_Empty_CoalescesToZero(string text)
+    {
+        Assert.Equal(0m, _converter.ConvertBack(text, typeof(decimal), null, CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void ConvertBack_Null_CoalescesToZero()
+    {
+        Assert.Equal(0m, _converter.ConvertBack(null, typeof(decimal), null, CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
     [InlineData("abc")]
-    public void ConvertBack_EmptyOrGarbage_LeavesSourceUnchanged(string text)
+    public void ConvertBack_Garbage_LeavesSourceUnchanged(string text)
     {
         Assert.Equal(AvaloniaProperty.UnsetValue, _converter.ConvertBack(text, typeof(decimal), null, CultureInfo.InvariantCulture));
     }

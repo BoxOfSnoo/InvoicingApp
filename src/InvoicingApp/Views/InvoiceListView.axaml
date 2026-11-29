@@ -108,7 +108,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:InvoiceTax">
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Grid.Column="0" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="0" Text="{Binding Label}" />
                     <TextBlock Grid.Column="1" Text="{Binding Amount, StringFormat='{}{0:N2}'}" />
                   </Grid>
                 </DataTemplate>
@@ -130,6 +130,7 @@
           <Button Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDraft}" />
           <Button Content="Finalize" Command="{Binding FinalizeInvoiceCommand}" IsEnabled="{Binding IsDraft}" />
           <Button Content="Mark Paid" Command="{Binding MarkPaidCommand}" />
+          <Button Content="Reopen" Command="{Binding ReopenInvoiceCommand}" IsVisible="{Binding CanReopen}" />
           <Button Content="Delete" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsDraft}" />
           <Button Content="Export PDF" Click="OnExportPdf" />
           <Button Content="Export Excel" Click="OnExportExcel" />

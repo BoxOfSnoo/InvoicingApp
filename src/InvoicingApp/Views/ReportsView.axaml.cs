@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using InvoicingApp.Core;
 using InvoicingApp.Core.ViewModels;
@@ -48,11 +50,26 @@ public partial class ReportsView : UserControl
         Preview.Columns.Clear();
         for (int i = 0; i < vm.PreviewColumns.Count; i++)
         {
-            Preview.Columns.Add(new DataGridTextColumn
-            {
-                Header = vm.PreviewColumns[i].Header,
-                Binding = new Binding($"[{i}]"),
-            });
+            var column = vm.PreviewColumns[i];
+            var isMoney = column.IsMoney;
+            var textColumn = isMoney ? new RightAlignedColumn() : new DataGridTextColumn();
+            textColumn.Header = isMoney
+                ? new TextBlock { Text = column.Header, TextAlignment = TextAlignment.Right, HorizontalAlignment = HorizontalAlignment.Right }
+                : column.Header;
+            textColumn.Binding = new Binding($"[{i}]");
+            Preview.Columns.Add(textColumn);
+        }
+    }
+
+    /// <summary>Numeric report columns right-align their cell contents.</summary>
+    private sealed class RightAlignedColumn : DataGridTextColumn
+    {
+        protected override Control GenerateElement(DataGridCell cell, object dataItem)
+        {
+            var element = (TextBlock)base.GenerateElement(cell, dataItem);
+            element.TextAlignment = TextAlignment.Right;
+            element.HorizontalAlignment = HorizontalAlignment.Right;
+            return element;
         }
     }
 

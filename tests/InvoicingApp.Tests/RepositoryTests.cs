@@ -324,6 +324,40 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Reopen_FinalizedBackToDraftWithSnapshotCleared()
+    {
+        var tax = NewTax("HST", 0.13m, "RT0001");
+        var customer = NewCustomer("Acme", taxIds: tax.Id);
+        var invoice = NewDraft(customer.Id, ("Dev", 10m, 85m));
+        Invoices.Finalize(invoice.Id);
+
+        Invoices.Reopen(invoice.Id);
+
+        var stored = Invoices.Get(invoice.Id)!;
+        Assert.Equal(InvoiceStatus.Draft, stored.Status);
+        Assert.Null(stored.Number);
+        Assert.Empty(stored.Taxes);
+
+        var number = Invoices.Finalize(invoice.Id);
+        Assert.Equal("Invoice00002", number); // next number, not the released one
+    }
+
+    [Fact]
+    public void Reopen_RefusesDraftAndPaid()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id);
+
+        Assert.Throws<InvalidOperationException>(() => Invoices.Reopen(invoice.Id));
+
+        Invoices.Finalize(invoice.Id);
+        Invoices.MarkPaid(invoice.Id, new DateOnly(2026, 12, 1));
+
+        Assert.Throws<InvalidOperationException>(() => Invoices.Reopen(invoice.Id));
+        Assert.Equal(InvoiceStatus.Paid, Invoices.Get(invoice.Id)!.Status);
+    }
+
+    [Fact]
     public void MarkPaid_RequiresFinalizedAndRecordsDate()
     {
         var customer = NewCustomer("Acme");

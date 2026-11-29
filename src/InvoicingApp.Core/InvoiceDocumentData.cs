@@ -11,7 +11,10 @@ public sealed record InvoiceDocumentData(
     /// <summary>Customer terms win; the profile's default terms are the fallback.</summary>
     public string PaymentTermsText => Customer.PaymentTerms != "" ? Customer.PaymentTerms : Profile.PaymentTermsList.FirstOrDefault() ?? "";
 
-    /// <summary>Label for one tax line, e.g. "HST (No. 12345)" when a registration is set.</summary>
-    public static string TaxLabel(InvoiceTax tax) =>
-        tax.Registration == "" ? tax.Name : $"{tax.Name} (No. {tax.Registration})";
+    /// <summary>Label for one tax line, e.g. "HST (13%)". Registration numbers print in the footer instead.</summary>
+    public static string TaxLabel(InvoiceTax tax) => $"{tax.Name} ({tax.Rate * 100:0.##}%)";
+
+    /// <summary>One footer line per tax with a registration number, e.g. "HST registration: 84561 9270 RT0001".</summary>
+    public IReadOnlyList<string> RegistrationLines =>
+        Invoice.Taxes.Where(t => t.Registration != "").Select(t => $"{t.Name} registration: {t.Registration}").ToList();
 }

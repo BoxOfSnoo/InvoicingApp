@@ -32,6 +32,8 @@ public partial class InvoiceListViewModel : ObservableObject
     /// Finalized and paid invoices are immutable.</summary>
     public bool IsDraft => SelectedInvoice is null or { Status: InvoiceStatus.Draft };
 
+    public bool CanReopen => SelectedInvoice is { Status: InvoiceStatus.Finalized };
+
     public string StatusText => SelectedInvoice switch
     {
         null => "New draft",
@@ -71,16 +73,27 @@ public partial class InvoiceListViewModel : ObservableObject
             Customers.Add(customer);
     }
 
+    /// <summary>Reloads the customer dropdown (customers may have been added on
+    /// another page), keeping the currently selected customer selected.</summary>
+    public void RefreshCustomers()
+    {
+        var selectedId = SelectedCustomer?.Id;
+        LoadCustomers();
+        if (selectedId is int id)
+            SelectedCustomer = Customers.FirstOrDefault(c => c.Id == id)
+                ?? _customerRepository.Get(id);
+    }
+
     partial void OnSelectedInvoiceChanged(Invoice? value)
     {
-        // Customers may have changed on another page since startup.
-        LoadCustomers();
         foreach (var line in Lines)
             line.PropertyChanged -= OnLineChanged;
         Lines.Clear();
 
         if (value is null)
         {
+            // Customers may have changed on another page since startup.
+            LoadCustomers();
             // Deselection switches the editor to new-draft mode.
             SelectedCustomer = null;
             DateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -91,14 +104,17 @@ public partial class InvoiceListViewModel : ObservableObject
         {
             DateText = value.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             Notes = value.Notes;
-            // Populate the editor lines BEFORE assigning SelectedCustomer: that assignment
-            // recomputes totals, which syncs the draft's lines from the editor collection.
-            // Syncing before population would wipe the stored lines.
+            // Populate the editor lines BEFORE LoadCustomers/SelectedCustomer: both reset
+            // SelectedCustomer, which recomputes totals and syncs the draft's lines from the
+            // editor collection. Syncing before population would swap in the previously
+            // selected draft's lines (LoadCustomers clears the ComboBox, whose binding
+            // pushes null here — same hazard the SelectedCustomer assignment has).
             foreach (var line in value.Lines)
             {
                 Lines.Add(line);
                 line.PropertyChanged += OnLineChanged;
             }
+            LoadCustomers();
             // Drafts may reference a deactivated customer: fall back to the full lookup so
             // the editor still resolves, saves and previews that customer's taxes.
             SelectedCustomer = Customers.FirstOrDefault(c => c.Id == value.CustomerId)
@@ -106,6 +122,7 @@ public partial class InvoiceListViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(IsDraft));
+        OnPropertyChanged(nameof(CanReopen));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(BusinessName));
         RecomputeTotals();
@@ -237,18 +254,28 @@ public partial class InvoiceListViewModel : ObservableObject
         RecomputeTotals();
     }
 
-    /// <summary>Demotes the line one level (→ button); never deeper than under the line above it.</summary>
+    /// <summary>Demotes the line one level (→ button); never deeper than under the line above it.
+    /// An empty line demoted under a quantity-holding non-summary line receives that quantity
+    /// (the child owns the quantity; the parent keeps only its rate).</summary>
     [RelayCommand]
     private void DemoteLine(InvoiceLine line)
     {
         if (!IsDraft) return;
         var index = Lines.IndexOf(line);
         if (index <= 0) return;
-        var max = Lines[index - 1].Level + 1;
+        var parent = Lines[index - 1];
+        var max = parent.Level + 1;
         // Only normal lines can own children: demoting under a note or subtotal would
         // silently drop the line's amount from the invoice.
-        if (Lines[index - 1].Kind != LineKind.Normal) return;
+        if (parent.Kind != LineKind.Normal) return;
         if (line.Level >= max) return;
+        // Transfer before the level change: setting Level raises PropertyChanged, which
+        // recomputes the hierarchy and would flip the parent to IsSummary first.
+        if (line.Quantity == 0 && parent.Quantity > 0 && !parent.IsSummary)
+        {
+            line.Quantity = parent.Quantity;
+            parent.Quantity = 0;
+        }
         line.Level = Math.Min(line.Level + 1, max);
         RecomputeTotals();
     }
@@ -332,6 +359,30 @@ public partial class InvoiceListViewModel : ObservableObject
         }
 
         StatusMessage = "Invoice marked as paid.";
+        ReloadAndReselect(invoice.Id);
+    }
+
+    [RelayCommand]
+    private void ReopenInvoice()
+    {
+        if (SelectedInvoice is not { Status: InvoiceStatus.Finalized } invoice)
+        {
+            StatusMessage = "Only finalized invoices can be reopened.";
+            return;
+        }
+
+        var released = invoice.Number ?? "";
+        try
+        {
+            _invoiceRepository.Reopen(invoice.Id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            StatusMessage = ex.Message;
+            return;
+        }
+
+        StatusMessage = $"Reopened as draft; number {released} was released.";
         ReloadAndReselect(invoice.Id);
     }
 

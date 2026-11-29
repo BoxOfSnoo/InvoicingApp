@@ -5,6 +5,7 @@
 Creation, editing, numbering, totals, and lifecycle of invoices persisted in the application database.
 
 ## Requirements
+
 ### Requirement: Create draft invoice
 The system SHALL allow creating a draft invoice for an active customer, with invoice date and free-text notes.
 
@@ -31,11 +32,27 @@ The system SHALL compute and display subtotal, one tax total per tax selected by
 - **THEN** the tax totals are 5.00 and 7.00, and the grand total is 112.00
 
 ### Requirement: Finalization assigns an immutable invoice number
-The system SHALL assign a sequential invoice number in the format `Invoice` plus five zero-padded digits (e.g. Invoice00042) when an invoice is finalized. Finalized invoices SHALL NOT allow line edits.
+The system SHALL assign a sequential invoice number in the format `Invoice` plus five zero-padded digits (e.g. Invoice00042) when an invoice is finalized. Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft.
 
 #### Scenario: Sequential numbering
 - **WHEN** Invoice00042 is finalized and then another draft is finalized
 - **THEN** the next invoice is numbered Invoice00043
+
+#### Scenario: Edit finalized invoice
+- **WHEN** the user attempts to edit lines of a finalized invoice
+- **THEN** editing is refused
+
+#### Scenario: Reopen a finalized invoice
+- **WHEN** the user reopens finalized invoice Invoice00042
+- **THEN** the invoice becomes a draft with no number, its lines are editable again, and its tax snapshot is cleared
+
+#### Scenario: Re-finalize a reopened invoice
+- **WHEN** the user re-finalizes a reopened invoice
+- **THEN** it is assigned the next sequential invoice number
+
+#### Scenario: Paid invoices are not reopenable
+- **WHEN** the user attempts to reopen a paid invoice
+- **THEN** reopening is refused and the invoice stays paid with its payment date
 
 ### Requirement: Invoice number counter is user-settable
 The system SHALL expose the next invoice number in settings and SHALL allow the user to change it to continue an existing numbering series. The system SHALL NOT assign a number already held by a stored invoice.
@@ -80,3 +97,32 @@ The system SHALL store each invoice's line unit prices and, at finalization, eac
 #### Scenario: Tax renamed after finalization
 - **WHEN** the tax named "HST" is renamed "HST (ON)" after Invoice00042 was finalized
 - **THEN** invoice Invoice00042 still shows the tax under its snapshotted name
+
+### Requirement: Summary lines total from their children
+The system SHALL compute a summary line's total as the sum of its children's quantities times the summary's unit price. A summary line's own quantity SHALL NOT contribute to its total while it has children. When a line gains its first child by demotion and that child has no quantity, the parent's quantity SHALL be copied onto the child and the parent's quantity SHALL become zero.
+
+#### Scenario: Child quantity replaces the parent's
+- **GIVEN** a draft line with quantity 5 and unit price 100.00
+- **WHEN** an empty line is added and demoted under it, and the child's quantity is set to 2
+- **THEN** the child shows quantity 2, the parent's quantity is zero, and the group total is 200.00
+
+#### Scenario: Transfer on demote keeps the visible amount
+- **GIVEN** a draft line with quantity 5 and unit price 100.00
+- **WHEN** an empty line is demoted under it
+- **THEN** the child receives quantity 5, the parent's quantity becomes zero, and the group total is unchanged at 500.00
+
+#### Scenario: Demoting a line that already has quantity
+- **GIVEN** line A with quantity 5 and unit price 100.00, followed by line B with quantity 2
+- **WHEN** line B is demoted under line A
+- **THEN** line B keeps quantity 2 and the group total is 200.00; line A's quantity does not contribute
+
+#### Scenario: Exported summary matches on-screen summary
+- **WHEN** an invoice with a summary line and children is exported
+- **THEN** the exported summary quantity and total equal the on-screen rolled-up values
+
+### Requirement: Tax line labels show the percentage
+The system SHALL label each tax total line with the tax name and its rate as a percentage (e.g. "HST (13%)") on the invoice screen.
+
+#### Scenario: Tax label with percentage
+- **WHEN** an invoice totals block renders a 13% HST tax
+- **THEN** the tax line is labeled "HST (13%)"

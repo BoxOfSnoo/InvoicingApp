@@ -131,6 +131,44 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public void Save_SecondDraft_FirstDraftLinesUntouched()
+    {
+        var dbPath = SqliteDatabaseTests.TempDbPath();
+        var db = new InvoicingApp.Data.SqliteDatabase(dbPath);
+        var customers = new InvoicingApp.Data.SqliteCustomerRepository(db);
+        var taxes = new InvoicingApp.Data.SqliteTaxRepository(db);
+        var invoices = new InvoicingApp.Data.SqliteInvoiceRepository(db);
+        var customer = new Customer { Name = "Acme", HourlyRate = 85m };
+        customers.Add(customer);
+        var vm = new InvoiceListViewModel(invoices, customers,
+            new InvoicingApp.Data.SqliteBusinessProfileRepository(db), taxes);
+
+        // First draft: one line.
+        vm.SelectedCustomer = customer;
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Description = "A work";
+        vm.Lines[0].Quantity = 1;
+        vm.Lines[0].UnitPrice = 10m;
+        vm.SaveCommand.Execute(null);
+        var firstId = vm.SelectedInvoice!.Id;
+
+        // Second draft: New Invoice, different line.
+        vm.NewCommand.Execute(null);
+        vm.SelectedCustomer = customer;
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Description = "B work";
+        vm.Lines[0].Quantity = 2;
+        vm.Lines[0].UnitPrice = 20m;
+        vm.SaveCommand.Execute(null);
+        var secondId = vm.SelectedInvoice!.Id;
+
+        var first = invoices.Get(firstId)!;
+        var second = invoices.Get(secondId)!;
+        Assert.Equal("A work", Assert.Single(first.Lines).Description);
+        Assert.Equal("B work", Assert.Single(second.Lines).Description);
+    }
+
+    [Fact]
     public void Save_WithoutCustomer_Refused()
     {
         var (vm, invoices, _, _, _) = Create();
@@ -193,6 +231,45 @@ public class InvoiceListViewModelTests
         Assert.Equal(56m, vm.Lines[0].DisplayUnitPrice);   // the summary's own rate
         Assert.Equal(280m, vm.Lines[0].DisplayTotal);
         Assert.Equal(280m, vm.Totals.Subtotal);      // children never add on their own
+    }
+
+    [Fact]
+    public void DemoteLine_TransfersParentQtyToEmptyFirstChild()
+    {
+        var (vm, _, customers, _, hstId) = Create();
+        var customer = AddCustomer(customers, hstId: hstId);
+        customers.Add(customer);
+        vm.SelectedCustomer = customer;
+
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Quantity = 5;
+        vm.Lines[0].UnitPrice = 100;
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+
+        Assert.Equal(5, vm.Lines[1].Quantity);       // the child now owns the quantity
+        Assert.Equal(0, vm.Lines[0].Quantity);       // the parent keeps only its rate
+        Assert.Equal(5, vm.Lines[0].DisplayQuantity);
+        Assert.Equal(500m, vm.Totals.Subtotal);     // visible amount unchanged by the demote
+    }
+
+    [Fact]
+    public void DemoteLine_ExistingQtyWins_ParentQtyIgnored()
+    {
+        var (vm, _, customers, _, hstId) = Create();
+        var customer = AddCustomer(customers, hstId: hstId);
+        customers.Add(customer);
+        vm.SelectedCustomer = customer;
+
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Quantity = 5;
+        vm.Lines[0].UnitPrice = 100;
+        vm.Lines[1].Quantity = 2;
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+
+        Assert.Equal(2, vm.Lines[1].Quantity);       // demoting never overwrites the child's qty
+        Assert.Equal(200m, vm.Totals.Subtotal);      // the parent's 5 no longer counts
     }
 
     [Fact]
@@ -442,6 +519,43 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public void ReopenInvoice_OnFinalized_BackToDraftAndEditable()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoices.Finalize(invoice.Id);
+        vm.SelectedInvoice = invoice;
+
+        vm.ReopenInvoiceCommand.Execute(null);
+
+        var stored = invoices.Get(invoice.Id);
+        Assert.Equal(InvoiceStatus.Draft, stored.Status);
+        Assert.Null(stored.Number);
+        Assert.True(vm.IsDraft);
+        Assert.Contains("Invoice00001", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void ReopenInvoice_RefusesPaidAndDraft()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        vm.ReopenInvoiceCommand.Execute(null);
+        Assert.Equal(InvoiceStatus.Draft, invoices.Get(invoice.Id).Status);
+
+        invoices.Finalize(invoice.Id);
+        invoices.MarkPaid(invoice.Id, DateOnly.FromDateTime(DateTime.Today));
+        vm.SelectedInvoice = invoice;
+
+        vm.ReopenInvoiceCommand.Execute(null);
+
+        Assert.Equal(InvoiceStatus.Paid, invoices.Get(invoice.Id).Status);
+        Assert.NotNull(vm.StatusMessage);
+    }
+
+    [Fact]
     public void Delete_Draft_Removes()
     {
         var (vm, invoices, customers, _, _) = Create();
@@ -498,5 +612,20 @@ public class InvoiceListViewModelTests
 
         Assert.Single(vm.Lines);
         Assert.Equal(50m, vm.Totals.Subtotal);
+    }
+
+    [Fact]
+    public void RefreshCustomers_PicksUpAddedCustomerAndKeepsSelection()
+    {
+        var (vm, _, customers, _, _) = Create();
+        var acme = AddCustomer(customers);
+        customers.Add(acme);
+        vm.SelectedCustomer = acme;
+        customers.Add(AddCustomer(customers, "Beta"));
+
+        vm.RefreshCustomers();
+
+        Assert.Equal(2, vm.Customers.Count);
+        Assert.Equal(acme.Id, vm.SelectedCustomer!.Id);
     }
 }

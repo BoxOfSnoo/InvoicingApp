@@ -18,6 +18,14 @@ public static class InvoiceExcelReport
             var cell = sheet.Cell(row, column);
             cell.Value = value;
             cell.Style.NumberFormat.Format = "0.00";
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        }
+
+        void Number(int column, decimal value)
+        {
+            var cell = sheet.Cell(row, column);
+            cell.Value = value;
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
         }
 
         Cell(1, data.Profile.Name); row++;
@@ -37,7 +45,11 @@ public static class InvoiceExcelReport
         Cell(1, "Address"); Cell(2, data.Customer.Address); row++;
         Cell(1, "Email"); Cell(2, data.Customer.Email); row += 2;
 
-        Cell(1, "Description"); Cell(2, "Qty"); Cell(3, "Unit price"); Cell(4, "Total"); row++;
+        Cell(1, "Description"); Cell(2, "Qty"); Cell(3, "Unit price"); Cell(4, "Total");
+        // Numeric column headers right-align to match their contents.
+        for (int column = 2; column <= 4; column++)
+            sheet.Cell(row, column).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        row++;
         foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
         {
             var line = computed.Line;
@@ -64,6 +76,7 @@ public static class InvoiceExcelReport
                 amount.Value = computed.Total;
                 amount.Style.Font.Bold = true;
                 amount.Style.NumberFormat.Format = "0.00";
+                amount.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
                 amount.Style.Border.TopBorder = XLBorderStyleValues.Thin;
                 row++;
                 continue;
@@ -80,6 +93,7 @@ public static class InvoiceExcelReport
                 cell.Style.Alignment.Indent = computed.Level;
                 var quantity = sheet.Cell(row, 2);
                 quantity.Value = computed.Quantity;
+                quantity.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
                 quantity.Style.Font.Italic = true;
                 quantity.Style.Font.FontColor = XLColor.Gray;
                 // Child rows hide the rate: the summary line's blended price represents it.
@@ -89,7 +103,7 @@ public static class InvoiceExcelReport
 
             Cell(1, line.Description);
             // Rolled-up quantity: a summary line's raw qty is only its own share, not the group's.
-            var mainQuantity = sheet.Cell(row, 2); mainQuantity.Value = computed.Quantity;
+            Number(2, computed.Quantity);
             Money(3, computed.UnitPrice);
             Money(4, computed.Total);
             row++;
@@ -104,6 +118,8 @@ public static class InvoiceExcelReport
         }
 
         Cell(3, "Total"); Money(4, data.Totals.GrandTotal); row += 2;
+
+        if (data.RegistrationLines.Count > 0) { Cell(1, string.Join("; ", data.RegistrationLines)); row++; }
 
         if (data.Invoice.Notes != "") { Cell(1, "Notes"); Cell(2, data.Invoice.Notes); row++; }
 

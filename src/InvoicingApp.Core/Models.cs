@@ -31,6 +31,9 @@ public sealed class InvoiceTax
     public decimal Rate { get; set; }
     public string Registration { get; set; } = "";
     public decimal Amount { get; set; }
+
+    /// <summary>Display label with the rate spelled out, e.g. "HST (13%)".</summary>
+    public string Label => $"{Name} ({Rate * 100:0.##}%)";
 }
 
 public sealed class Customer

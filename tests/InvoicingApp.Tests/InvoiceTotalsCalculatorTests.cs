@@ -172,11 +172,24 @@ public class InvoiceTotalsCalculatorTests
     }
 
     [Fact]
+    public void Summary_OwnQtyIgnoredWhenChildrenExist()
+    {
+        // A line holding qty 5 that gains children: only the children's 2 + 3 count.
+        var summary = new InvoiceLine { Description = "s", Quantity = 5m, UnitPrice = 100m };
+        var child1 = new InvoiceLine { Quantity = 2m, Level = 1 };
+        var child2 = new InvoiceLine { Quantity = 3m, Level = 1 };
+
+        var totals = InvoiceTotalsCalculator.Calculate([summary, child1, child2], []);
+
+        Assert.Equal(500m, totals.Subtotal);
+    }
+
+    [Fact]
     public void OrphanedChildren_ReattachInsteadOfVanishing()
     {
         // Children whose summary was removed keep their level but no parent remains:
-        // they clamp to the line above (first becomes main, its rate now the group's rate)
-        // so the quantity still counts.
+        // they clamp to the line above (first becomes main, its rate now the group's rate).
+        // The clamped line is now a summary, so its own qty 2 no longer counts: 3 × 50.
         var child1 = new InvoiceLine { Quantity = 2m, UnitPrice = 50m, Level = 1 };
         var child2 = new InvoiceLine { Quantity = 3m, UnitPrice = 60m, Level = 1 };
         var lines = new[] { child1, child2 };
@@ -184,7 +197,7 @@ public class InvoiceTotalsCalculatorTests
         var totals = InvoiceTotalsCalculator.Calculate(lines, []);
         InvoiceLineHierarchy.Apply(lines);
 
-        Assert.Equal(250m, totals.Subtotal);       // was 0 before the clamp — invisible money; (2+3) × 50
+        Assert.Equal(150m, totals.Subtotal);       // children only: 3 × the clamped line's rate 50
         Assert.Equal(0, child1.Level);              // clamped to main level
         Assert.True(child1.IsSummary);              // child2 rolled into child1
     }

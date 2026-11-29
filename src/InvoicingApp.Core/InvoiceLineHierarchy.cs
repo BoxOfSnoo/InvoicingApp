@@ -8,8 +8,9 @@ namespace InvoicingApp.Core;
 public sealed record ComputedLine(InvoiceLine Line, int Level, bool IsSummary, decimal Total, decimal Quantity, decimal UnitPrice);
 
 /// <summary>Outline hierarchy for invoice lines: a line followed by deeper lines is a summary line
-/// whose quantity is rolled up from its children and whose own unit price is the rate — total = quantity × rate.
-/// Children carry no rate and never add to the subtotal. Note lines are pure comments; subtotal lines
+/// whose quantity is rolled up from its children only (its own quantity is ignored) and whose unit price
+/// is the rate — total = quantity × rate. Children carry no rate and never add to the subtotal.
+/// Note lines are pure comments; subtotal lines
 /// display the running total of the main lines above them. Neither kind ever adds to the subtotal.</summary>
 public static class InvoiceLineHierarchy
 {
@@ -94,8 +95,9 @@ public static class InvoiceLineHierarchy
     private static ComputedLine RollUp(IReadOnlyList<InvoiceLine> lines, int[] level, int index, ComputedLine[] result, bool[] consumed, out int next)
     {
         var summary = lines[index];
-        // The summary owns the rate: total = (its own + children's) quantity × its unit price.
-        decimal quantity = summary.Quantity;
+        // The summary owns the rate: total = children's quantity × its unit price.
+        // Its own quantity never counts once it has children — children own the quantity.
+        decimal quantity = 0m;
         var i = index + 1;
         while (i < lines.Count && level[i] > level[index])
         {

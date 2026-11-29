@@ -17,7 +17,13 @@ public static class ReportFileWriters
         int row = 3;
 
         for (int c = 0; c < result.Columns.Count; c++)
-            sheet.Cell(row, c + 1).Value = result.Columns[c].Header;
+        {
+            var headerCell = sheet.Cell(row, c + 1);
+            headerCell.Value = result.Columns[c].Header;
+            // Numeric columns right-align contents and headers.
+            if (result.Columns[c].IsMoney)
+                headerCell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        }
         row++;
 
         foreach (var cells in result.Rows)
@@ -31,6 +37,7 @@ public static class ReportFileWriters
                 {
                     cell.Value = money;
                     cell.Style.NumberFormat.Format = "0.00";
+                    cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
                 }
                 else
                 {

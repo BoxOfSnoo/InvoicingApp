@@ -326,6 +326,27 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             new { id, date = paymentDate.ToString("yyyy-MM-dd") });
     }
 
+    /// <summary>Reverse of Finalize: back to draft, number released, tax snapshot dropped.</summary>
+    public void Reopen(int id)
+    {
+        using var connection = db.Open();
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            var status = connection.ExecuteScalar<string?>("SELECT status FROM invoices WHERE id = $id", new { id }, transaction)
+                ?? throw new InvalidOperationException("Invoice not found.");
+            if (status != "finalized") throw new InvalidOperationException("Only finalized invoices can be reopened.");
+            connection.Execute("UPDATE invoices SET status = 'draft', number = NULL WHERE id = $id", new { id }, transaction);
+            connection.Execute("DELETE FROM invoice_taxes WHERE invoice_id = $id", new { id }, transaction);
+            transaction.Commit();
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
     public bool NumberExists(string number)
     {
         using var connection = db.Open();

@@ -20,6 +20,22 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Self-contained single-file publish ("dotnet publish -c Release /p:SelfContained=true"):
+         bundles managed dlls, Avalonia/Skia/SQLite natives and content into one exe in builds\Release. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <PublishDir>$(MSBuildThisFileDirectory)..\..\builds\$(Configuration)\</PublishDir>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+  <!-- SkiaSharp ships 100MB of native pdbs that single-file publish leaves loose next to the exe. -->
+  <Target Name="StripPdbsFromPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <LoosePdb Include="$(PublishDir)*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(LoosePdb)" />
+  </Target>
 
 </Project>

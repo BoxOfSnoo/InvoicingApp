@@ -21,4 +21,12 @@ public partial class MainWindowViewModel(
     ];
 
     [ObservableProperty] public partial NavItem? SelectedNavItem { get; set; }
+
+    partial void OnSelectedNavItemChanged(NavItem? value)
+    {
+        // Each visit re-pulls data possibly edited on another page: reports re-run so
+        // invoice changes show up, the invoice editor reloads its customer dropdown.
+        if (value?.Page is ReportsViewModel) reports.RunReportCommand.Execute(null);
+        else if (value?.Page is InvoiceListViewModel) invoices.RefreshCustomers();
+    }
 }
