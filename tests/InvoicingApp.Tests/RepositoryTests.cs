@@ -84,6 +84,45 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Customer_RoundingRoundTrip()
+    {
+        var customer = NewCustomer("Acme");
+        customer.RoundingIncrementMinutes = 30;
+        customer.RoundingDirection = RoundingDirection.Nearest;
+        Customers.Update(customer);
+        var loaded = Customers.Get(customer.Id)!;
+        Assert.Equal(30, loaded.RoundingIncrementMinutes);
+        Assert.Equal(RoundingDirection.Nearest, loaded.RoundingDirection);
+    }
+
+    [Fact]
+    public void Settings_SolidtimeApiRoundTrip()
+    {
+        var settings = Settings.Get();
+        settings.SolidtimeConnectionType = "api";
+        settings.SolidtimeApiEndpoint = "https://app.solidtime.io";
+        settings.SolidtimeAuthMode = "oauth";
+        settings.SolidtimeApiToken = "personal-token";
+        settings.SolidtimeOAuthClientId = "client-9";
+        settings.SolidtimeOAuthAccessToken = "access";
+        settings.SolidtimeOAuthRefreshToken = "refresh";
+        settings.SolidtimeOAuthExpiresAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        settings.SolidtimeApiOrganizationId = "org-1";
+
+        Settings.Save(settings);
+        var loaded = Settings.Get();
+        Assert.Equal("api", loaded.SolidtimeConnectionType);
+        Assert.Equal("https://app.solidtime.io", loaded.SolidtimeApiEndpoint);
+        Assert.Equal("oauth", loaded.SolidtimeAuthMode);
+        Assert.Equal("personal-token", loaded.SolidtimeApiToken);
+        Assert.Equal("client-9", loaded.SolidtimeOAuthClientId);
+        Assert.Equal("access", loaded.SolidtimeOAuthAccessToken);
+        Assert.Equal("refresh", loaded.SolidtimeOAuthRefreshToken);
+        Assert.Equal(settings.SolidtimeOAuthExpiresAt, loaded.SolidtimeOAuthExpiresAt);
+        Assert.Equal("org-1", loaded.SolidtimeApiOrganizationId);
+    }
+
+    [Fact]
     public void Tax_ProvincesRoundTrip()
     {
         var tax = NewTax("PST", 0.07m);
@@ -453,6 +492,37 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal("HST", snapshot.Name);
         Assert.Equal(0.13m, snapshot.Rate);
         Assert.Equal("RT0001", snapshot.Registration);
+
+        try { File.Delete(path); } catch { }
+    }
+
+    [Fact]
+    public void Migration_FromTaxTreatments_AddsSolidtimeApiAndRoundingColumns()
+    {
+        // A pre-API database (migrations 001+002 applied) gains the API settings and
+        // customer rounding columns with defaults, so existing installs behave identically.
+        var path = SqliteDatabaseTests.TempDbPath();
+        using (var connection = new SqliteConnection($"Data Source={path}"))
+        {
+            connection.Open();
+            foreach (var sql in OldSchema)
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
+            }
+        }
+
+        var db = new SqliteDatabase(path);
+        var settings = new SqliteSettingsRepository(db).Get();
+        Assert.Equal("db", settings.SolidtimeConnectionType);
+        Assert.Equal("token", settings.SolidtimeAuthMode);
+        Assert.Equal("", settings.SolidtimeApiEndpoint);
+        Assert.Equal(default, settings.SolidtimeOAuthExpiresAt);
+
+        var acme = new SqliteCustomerRepository(db).GetAll().Single(c => c.Name == "Acme");
+        Assert.Equal(15, acme.RoundingIncrementMinutes);
+        Assert.Equal(RoundingDirection.Up, acme.RoundingDirection);
 
         try { File.Delete(path); } catch { }
     }

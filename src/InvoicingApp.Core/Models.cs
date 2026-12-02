@@ -36,6 +36,9 @@ public sealed class InvoiceTax
     public string Label => $"{Name} ({Rate * 100:0.##}%)";
 }
 
+/// <summary>Rounding direction applied to tracked time entries.</summary>
+public enum RoundingDirection { Up, Nearest }
+
 public sealed class Customer
 {
     public int Id { get; set; }
@@ -50,6 +53,9 @@ public sealed class Customer
     /// <summary>Province code (e.g. "BC"). Entering it auto-checks taxes listing this province.</summary>
     public string Province { get; set; } = "";
     public bool IsActive { get; set; } = true;
+    /// <summary>Rounding applied to tracked time entries, in minutes. 0 = none.</summary>
+    public int RoundingIncrementMinutes { get; set; } = 15;
+    public RoundingDirection RoundingDirection { get; set; } = RoundingDirection.Up;
 }
 
 public enum InvoiceStatus { Draft, Finalized, Paid }
@@ -141,5 +147,16 @@ public sealed class AppSettings
     public string SolidtimeUser { get; set; } = "";
     public string SolidtimePassword { get; set; } = "";
     public string SolidtimeScript { get; set; } = "";
+    /// <summary>solidtime access route: "db" (direct PostgreSQL) or "api".</summary>
+    public string SolidtimeConnectionType { get; set; } = "db";
+    public string SolidtimeApiEndpoint { get; set; } = "";
+    /// <summary>API authentication: "token" (personal access token) or "oauth".</summary>
+    public string SolidtimeAuthMode { get; set; } = "token";
+    public string SolidtimeApiToken { get; set; } = "";
+    public string SolidtimeOAuthClientId { get; set; } = "";
+    public string SolidtimeOAuthAccessToken { get; set; } = "";
+    public string SolidtimeOAuthRefreshToken { get; set; } = "";
+    public DateTimeOffset SolidtimeOAuthExpiresAt { get; set; }
+    public string SolidtimeApiOrganizationId { get; set; } = "";
     public string InvoiceTheme { get; set; } = InvoiceThemes[0];
 }

@@ -79,6 +79,42 @@ public class CustomerListViewModelTests
     }
 
     [Fact]
+    public void Rounding_DefaultsToQuarterHourUp_ForNewCustomers()
+    {
+        var (vm, repo, _, _, _, _) = Create();
+        vm.Name = "Acme";
+        vm.HourlyRate = "0";
+
+        vm.SaveCommand.Execute(null);
+
+        var saved = Assert.Single(repo.GetAll());
+        Assert.Equal(15, saved.RoundingIncrementMinutes);
+        Assert.Equal(Core.RoundingDirection.Up, saved.RoundingDirection);
+    }
+
+    [Fact]
+    public void Rounding_RoundTripsThroughSelection()
+    {
+        var (vm, repo, _, _, _, _) = Create();
+        vm.Name = "Acme";
+        vm.HourlyRate = "0";
+        vm.RoundingIncrement = "30 minutes";
+        vm.RoundingDirection = "Nearest";
+
+        vm.SaveCommand.Execute(null);
+        vm.SelectedCustomer = repo.GetAll().Single();
+
+        Assert.Equal("30 minutes", vm.RoundingIncrement);
+        Assert.Equal("Nearest", vm.RoundingDirection);
+
+        vm.SaveCommand.Execute(null);
+
+        var saved = repo.GetAll().Single();
+        Assert.Equal(30, saved.RoundingIncrementMinutes);
+        Assert.Equal(Core.RoundingDirection.Nearest, saved.RoundingDirection);
+    }
+
+    [Fact]
     public void Save_BlankTerms_DefaultToDueOnReceipt()
     {
         var (vm, repo, _, _, _, _) = Create();

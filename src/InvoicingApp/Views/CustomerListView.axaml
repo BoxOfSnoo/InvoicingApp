@@ -31,6 +31,11 @@
         <TextBox Text="{Binding HourlyRate}" />
         <TextBlock Text="Province (auto-checks matching taxes)" />
         <TextBox Text="{Binding Province}" MaxWidth="120" HorizontalAlignment="Left" />
+        <TextBlock Text="Time rounding (solidtime entries)" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <ComboBox ItemsSource="{Binding RoundingIncrementOptions}" SelectedItem="{Binding RoundingIncrement}" />
+          <ComboBox ItemsSource="{Binding RoundingDirectionOptions}" SelectedItem="{Binding RoundingDirection}" />
+        </StackPanel>
         <TextBlock Text="Taxes" />
         <ItemsControl ItemsSource="{Binding TaxChecks}">
           <ItemsControl.ItemTemplate>

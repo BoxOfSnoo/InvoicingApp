@@ -34,6 +34,70 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void Save_RoundTripsApiSettingsAndTestsApiConnection()
+    {
+        var (vm, repo, connector) = Create();
+        vm.UseApi = true;
+        vm.ApiEndpoint = "https://app.solidtime.io/";
+        vm.UseOAuth = true;
+        vm.ApiToken = "personal";
+        vm.OAuthClientId = "client-9";
+        vm.OAuthOrganizationId = "org-1";
+
+        vm.TestConnectionCommand.Execute(null);
+
+        var stored = repo.Get();
+        Assert.Equal("api", stored.SolidtimeConnectionType);
+        Assert.Equal("https://app.solidtime.io/", stored.SolidtimeApiEndpoint);
+        Assert.Equal("oauth", stored.SolidtimeAuthMode);
+        Assert.Equal("personal", stored.SolidtimeApiToken);
+        Assert.Equal("client-9", stored.SolidtimeOAuthClientId);
+        Assert.Equal("org-1", stored.SolidtimeApiOrganizationId);
+        // The connector was consulted in API mode with the API fields, not the DB fields.
+        Assert.Equal(SolidtimeConnectionMode.Api, connector.LastTested!.ConnectionMode);
+        Assert.Equal(SolidtimeAuthMode.OAuth, connector.LastTested.AuthMode);
+        Assert.Equal("org-1", connector.LastTested.ApiOrganizationId);
+        Assert.Equal("Connection succeeded.", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Save_ApiModeWithoutEndpoint_Refused()
+    {
+        var (vm, repo, _) = Create();
+        vm.UseApi = true;
+        vm.ApiEndpoint = " ";
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.Contains("API endpoint", vm.StatusMessage);
+        Assert.Equal("db", repo.Get().SolidtimeConnectionType); // nothing saved
+    }
+
+    [Fact]
+    public void TestConnection_TokenMode_DiscoversAndSavesOrganization()
+    {
+        // Token mode needs an organization id but the user never types one:
+        // Test Connection lists the token's organizations and auto-picks a single one.
+        var memberships = new SolidtimeOAuthService(new FakeHttpHandler(_ => FakeHttpHandler.Json(
+            System.Net.HttpStatusCode.OK,
+            """{"data":[{"organization":{"id":"org-7","name":"Acme Org"}}]}""")));
+        var repo = new FakeSettingsRepository();
+        var config = new DatabaseConfig(SqliteDatabaseTests.TempDbPath().Replace(".db", "-config.json"));
+        var vm = new SettingsViewModel(repo, new FakeSolidtimeConnector(), databasePath: "test.db", config, memberships);
+        vm.UseApi = true;
+        vm.ApiEndpoint = "https://app.solidtime.io";
+        vm.ApiToken = "tok";
+
+        vm.TestConnectionCommand.Execute(null);
+
+        Assert.Equal("Connection succeeded.", vm.StatusMessage);
+        var organization = Assert.Single(vm.Organizations);
+        Assert.Equal("Acme Org", organization.Name);
+        Assert.Equal("org-7", vm.SelectedOrganization?.Id);
+        Assert.Equal("org-7", repo.Get().SolidtimeApiOrganizationId); // auto-selected and persisted
+    }
+
+    [Fact]
     public void Save_RoundTripsSolidtimeSettings()
     {
         var (vm, repo, _) = Create();

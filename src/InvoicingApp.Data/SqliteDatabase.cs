@@ -32,7 +32,7 @@ public sealed class SqliteDatabase
     /// connections are open, unlike a raw file copy which can catch a write mid-flight.</summary>
     public static void BackupTo(string sourcePath, string targetPath)
     {
-        System.IO.File.Delete(targetPath);
+        File.Delete(targetPath);
         using var connection = new SqliteConnection(
             new SqliteConnectionStringBuilder { DataSource = sourcePath, Mode = SqliteOpenMode.ReadOnly }.ToString());
         connection.Open();

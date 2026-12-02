@@ -39,6 +39,26 @@ public partial class CustomerListViewModel : ObservableObject
     [ObservableProperty] public partial bool IsActive { get; set; } = true;
     [ObservableProperty] public partial string? StatusMessage { get; set; }
 
+    /// <summary>Rounding applied when pulling tracked time entries for this customer.</summary>
+    public IReadOnlyList<string> RoundingIncrementOptions { get; } = ["No rounding", "15 minutes", "30 minutes"];
+    public IReadOnlyList<string> RoundingDirectionOptions { get; } = ["Up", "Nearest"];
+    [ObservableProperty] public partial string RoundingIncrement { get; set; } = "15 minutes";
+    [ObservableProperty] public partial string RoundingDirection { get; set; } = "Up";
+
+    private static string IncrementLabel(int minutes) => minutes switch
+    {
+        0 => "No rounding",
+        30 => "30 minutes",
+        _ => "15 minutes",
+    };
+
+    private static int IncrementMinutes(string label) => label switch
+    {
+        "No rounding" => 0,
+        "30 minutes" => 30,
+        _ => 15,
+    };
+
     /// <summary>Payment terms options maintained in the business profile; the first is the default.</summary>
     public IReadOnlyList<string> PaymentTermsOptions =>
         // shortcut: snapshot per read; profile edits elsewhere show up on the next selection change
@@ -79,6 +99,8 @@ public partial class CustomerListViewModel : ObservableObject
             PaymentTerms = PaymentTermsOptions[0];
             Province = "";
             IsActive = true;
+            RoundingIncrement = "15 minutes";
+            RoundingDirection = "Up";
             foreach (var check in TaxChecks) check.IsChecked = false;
         }
         else
@@ -90,6 +112,8 @@ public partial class CustomerListViewModel : ObservableObject
             PaymentTerms = value.PaymentTerms;
             Province = value.Province;
             IsActive = value.IsActive;
+            RoundingIncrement = IncrementLabel(value.RoundingIncrementMinutes);
+            RoundingDirection = value.RoundingDirection == Core.RoundingDirection.Nearest ? "Nearest" : "Up";
             foreach (var check in TaxChecks)
                 check.IsChecked = value.TaxIds.Contains(check.Tax.Id);
         }
@@ -135,6 +159,8 @@ public partial class CustomerListViewModel : ObservableObject
             PaymentTerms = string.IsNullOrWhiteSpace(PaymentTerms) ? PaymentTermsOptions[0] : PaymentTerms.Trim(),
             Province = Province.Trim(),
             IsActive = IsActive,
+            RoundingIncrementMinutes = IncrementMinutes(RoundingIncrement),
+            RoundingDirection = RoundingDirection == "Nearest" ? Core.RoundingDirection.Nearest : Core.RoundingDirection.Up,
         };
 
         if (SelectedCustomer is { } selected)

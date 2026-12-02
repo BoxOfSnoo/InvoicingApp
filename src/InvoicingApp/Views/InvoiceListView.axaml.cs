@@ -49,9 +49,12 @@ public partial class InvoiceListView : UserControl
         // shortcut: view resolves services directly; only the view layer touches the container.
         var services = AppServices.Services;
         var connector = services.GetRequiredService<ISolidtimeConnector>();
-        var settings = SolidtimeDefaults.FromAppSettings(services.GetRequiredService<ISettingsRepository>().Get());
+        var customer = vm.SelectedCustomer;
+        // API-mode rounding is the customer's choice; the DB script already rounds on its own.
+        var settings = SolidtimeDefaults.FromAppSettings(services.GetRequiredService<ISettingsRepository>().Get())
+            with { RoundingIncrementMinutes = customer.RoundingIncrementMinutes, RoundingDirection = customer.RoundingDirection };
 
-        var dialogViewModel = new SolidtimePickerViewModel(connector, settings, vm.SelectedCustomer.HourlyRate);
+        var dialogViewModel = new SolidtimePickerViewModel(connector, settings, customer.HourlyRate);
         var dialog = new SolidtimePickerDialog { DataContext = dialogViewModel };
         var lines = await dialog.ShowDialog<System.Collections.Generic.IReadOnlyList<InvoiceLine>>(owner);
         if (lines is { Count: > 0 })

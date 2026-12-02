@@ -34,3 +34,6 @@ I want to be able to export additional reports in either PDF, Excel or CSV. Crea
 
 Taxes should be a list of taxes with tax type IDs.  Customers can have one or many of the taxes selected applied to their invoices.  Each tax type needs its own rate and registration ID.  Canadian taxes are typically GST - one percentage rate, PST/QST another percentage, OR HST which is Harmonized sales tax which includes both as a single percentage.  The GST rate applies also to HST.  Each province has its own tax setup (GST + its own provincial sales tax, OR HST).  PST is Provincial Sales Tax for every province except Quebec, which is QST (different in name only).  Each tax is applied only on the invoice subtotals, and do not compound.  For each customer add payment rate, default is Due on receipt, but allow a few NET amounts.  The tax rules can be another spec, but include the UI changes to allow the flexibility
 
+
+----
+

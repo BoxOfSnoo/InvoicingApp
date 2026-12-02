@@ -20,9 +20,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- Self-contained single-file publish ("dotnet publish -c Release /p:SelfContained=true"):
-         bundles managed dlls, Avalonia/Skia/SQLite natives and content into one exe in builds\Release. -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Self-contained single-file publish ("dotnet publish -c Release -r win-x64"):
+         bundles managed dlls, Avalonia/Skia/SQLite natives and content into one exe in builds\Release.
+         No fixed RuntimeIdentifier: pass -r win-x64 / -r osx-x64 / -r linux-x64 per target platform. -->
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <PublishDir>$(MSBuildThisFileDirectory)..\..\builds\$(Configuration)\</PublishDir>
     <PublishSingleFile>true</PublishSingleFile>

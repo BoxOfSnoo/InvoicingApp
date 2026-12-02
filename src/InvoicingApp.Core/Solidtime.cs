@@ -11,7 +11,27 @@ public sealed record SolidtimeEntry(
     string TimeSpent,
     decimal? BillableRate);
 
-public sealed record SolidtimeSettings(string Host, int Port, string Database, string User, string Password, string Script);
+public enum SolidtimeConnectionMode { Database, Api }
+
+public enum SolidtimeAuthMode { Token, OAuth }
+
+public sealed record SolidtimeSettings(
+    string Host, int Port, string Database, string User, string Password, string Script,
+    SolidtimeConnectionMode ConnectionMode = SolidtimeConnectionMode.Database,
+    string ApiEndpoint = "",
+    SolidtimeAuthMode AuthMode = SolidtimeAuthMode.Token,
+    string ApiToken = "",
+    string OAuthClientId = "",
+    string OAuthAccessToken = "",
+    string OAuthRefreshToken = "",
+    DateTimeOffset OAuthExpiresAt = default,
+    string ApiOrganizationId = "",
+    int RoundingIncrementMinutes = 15,
+    RoundingDirection RoundingDirection = RoundingDirection.Up)
+{
+    /// <summary>Bearer token for API calls: the personal token, or the OAuth access token. Trimmed — pasted tokens pick up stray whitespace that turns into a 401.</summary>
+    public string BearerToken => (AuthMode == SolidtimeAuthMode.OAuth ? OAuthAccessToken : ApiToken).Trim();
+}
 
 public interface ISolidtimeConnector
 {
@@ -47,7 +67,53 @@ public static class SolidtimeDefaults
     public static SolidtimeSettings FromAppSettings(AppSettings settings) =>
         new(settings.SolidtimeHost, settings.SolidtimePort, settings.SolidtimeDatabase,
             settings.SolidtimeUser, settings.SolidtimePassword,
-            string.IsNullOrWhiteSpace(settings.SolidtimeScript) ? Script : settings.SolidtimeScript);
+            string.IsNullOrWhiteSpace(settings.SolidtimeScript) ? Script : settings.SolidtimeScript)
+        {
+            ConnectionMode = settings.SolidtimeConnectionType.Equals("api", StringComparison.OrdinalIgnoreCase)
+                ? SolidtimeConnectionMode.Api : SolidtimeConnectionMode.Database,
+            ApiEndpoint = settings.SolidtimeApiEndpoint,
+            AuthMode = settings.SolidtimeAuthMode.Equals("oauth", StringComparison.OrdinalIgnoreCase)
+                ? SolidtimeAuthMode.OAuth : SolidtimeAuthMode.Token,
+            ApiToken = settings.SolidtimeApiToken,
+            OAuthClientId = settings.SolidtimeOAuthClientId,
+            OAuthAccessToken = settings.SolidtimeOAuthAccessToken,
+            OAuthRefreshToken = settings.SolidtimeOAuthRefreshToken,
+            OAuthExpiresAt = settings.SolidtimeOAuthExpiresAt,
+            ApiOrganizationId = settings.SolidtimeApiOrganizationId,
+        };
+}
+
+/// <summary>Customer rounding for tracked time. Up reproduces the historical quarter-hour ceiling with a 5-minute grace.</summary>
+public static class SolidtimeRounding
+{
+    public static decimal Round(long durationSeconds, int incrementMinutes, RoundingDirection direction)
+    {
+        if (incrementMinutes <= 0) return (decimal)durationSeconds / 3600m;
+        var inc = incrementMinutes * 60L;
+        var units = direction == RoundingDirection.Up
+            ? Math.Max(0L, (long)Math.Ceiling((durationSeconds - 300.0) / inc))
+            : (long)Math.Round((double)durationSeconds / inc, MidpointRounding.AwayFromZero);
+        return units * incrementMinutes / 60m;
+    }
+}
+
+/// <summary>solidtime URL bases: v1 routes live under {origin}/api, Passport OAuth routes on the origin itself.
+/// Users may enter the endpoint with or without the /api suffix; both forms normalize to one base each.</summary>
+public static class SolidtimeUrls
+{
+    /// <summary>v1 API base: the origin with exactly one trailing "/api".</summary>
+    public static string Api(string endpoint)
+    {
+        var origin = endpoint.Trim().TrimEnd('/');
+        return origin.EndsWith("/api", StringComparison.OrdinalIgnoreCase) ? origin : origin + "/api";
+    }
+
+    /// <summary>OAuth base: the origin with any trailing "/api" removed.</summary>
+    public static string Auth(string endpoint)
+    {
+        var origin = endpoint.Trim().TrimEnd('/');
+        return origin.EndsWith("/api", StringComparison.OrdinalIgnoreCase) ? origin[..^"/api".Length] : origin;
+    }
 }
 
 /// <summary>Projection of selected entries into a summary line plus one child line per entry; the children roll into the summary.</summary>

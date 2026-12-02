@@ -7,12 +7,14 @@ The shippable app is a self-contained single-file exe published to the root-leve
 - `builds/Debug/InvoicingApp.exe`
 - `builds/Release/InvoicingApp.exe`
 
-Publish with:
+Publish with (the csproj no longer pins a RuntimeIdentifier, so pass one per platform):
 
 ```
-dotnet publish src/InvoicingApp -c Debug --self-contained true
-dotnet publish src/InvoicingApp -c Release --self-contained true
+dotnet publish src/InvoicingApp -c Debug --self-contained true -r win-x64
+dotnet publish src/InvoicingApp -c Release --self-contained true -r win-x64
 ```
+
+(macOS/Linux: `-r osx-x64` / `-r linux-x64`; only cross-compile-checked on a Windows box.)
 
 (~60 MB each; all Avalonia/Skia/SQLite natives and QuestPDF fonts are bundled inside the exe.)
 

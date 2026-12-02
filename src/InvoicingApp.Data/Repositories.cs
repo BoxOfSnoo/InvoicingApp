@@ -86,11 +86,12 @@ public sealed class SqliteTaxRepository(SqliteDatabase db) : ITaxRepository
 public sealed class SqliteCustomerRepository(SqliteDatabase db) : ICustomerRepository
 {
     // Decimals are stored as TEXT; Dapper constructor mapping needs the raw reader types.
-    private sealed record CustomerRow(long Id, string Name, string Address, string Email, string HourlyRate, string PaymentTerms, string Province, long IsActive);
+    private sealed record CustomerRow(long Id, string Name, string Address, string Email, string HourlyRate, string PaymentTerms, string Province, long IsActive, long RoundingIncrement, long RoundingDirection);
 
     private const string Select = """
         SELECT id AS Id, name AS Name, address AS Address, email AS Email,
-               hourly_rate AS HourlyRate, payment_terms AS PaymentTerms, province AS Province, is_active AS IsActive
+               hourly_rate AS HourlyRate, payment_terms AS PaymentTerms, province AS Province, is_active AS IsActive,
+               rounding_increment AS RoundingIncrement, rounding_direction AS RoundingDirection
         FROM customers
         """;
 
@@ -119,8 +120,10 @@ public sealed class SqliteCustomerRepository(SqliteDatabase db) : ICustomerRepos
         using var transaction = connection.BeginTransaction();
         customer.Id = (int)connection.ExecuteScalar<long>(
             """
-            INSERT INTO customers (name, address, email, hourly_rate, payment_terms, province, is_active)
-            VALUES ($name, $address, $email, $rate, $terms, $province, $active) RETURNING id
+            INSERT INTO customers (name, address, email, hourly_rate, payment_terms, province, is_active,
+                                   rounding_increment, rounding_direction)
+            VALUES ($name, $address, $email, $rate, $terms, $province, $active, $roundingIncrement, $roundingDirection)
+            RETURNING id
             """,
             CustomerParams(customer), transaction);
         InsertTaxIds(connection, transaction, customer);
@@ -134,7 +137,8 @@ public sealed class SqliteCustomerRepository(SqliteDatabase db) : ICustomerRepos
         connection.Execute(
             """
             UPDATE customers SET name = $name, address = $address, email = $email, hourly_rate = $rate,
-                   payment_terms = $terms, province = $province, is_active = $active
+                   payment_terms = $terms, province = $province, is_active = $active,
+                   rounding_increment = $roundingIncrement, rounding_direction = $roundingDirection
             WHERE id = $id
             """,
             CustomerParams(customer), transaction);
@@ -167,6 +171,8 @@ public sealed class SqliteCustomerRepository(SqliteDatabase db) : ICustomerRepos
         terms = customer.PaymentTerms,
         province = customer.Province,
         active = customer.IsActive ? 1 : 0,
+        roundingIncrement = customer.RoundingIncrementMinutes,
+        roundingDirection = (int)customer.RoundingDirection,
     };
 
     private static void InsertTaxIds(IDbConnection connection, IDbTransaction transaction, Customer customer)
@@ -196,6 +202,8 @@ public sealed class SqliteCustomerRepository(SqliteDatabase db) : ICustomerRepos
         PaymentTerms = row.PaymentTerms,
         Province = row.Province,
         IsActive = row.IsActive != 0,
+        RoundingIncrementMinutes = (int)row.RoundingIncrement,
+        RoundingDirection = (RoundingDirection)(int)row.RoundingDirection,
     };
 }
 
@@ -437,7 +445,12 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
 
 public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepository
 {
-    private sealed record SettingsRow(long NextInvoiceNumber, string SolidtimeHost, long SolidtimePort, string SolidtimeDatabase, string SolidtimeUser, string SolidtimePassword, string SolidtimeScript, string InvoiceTheme);
+    private sealed record SettingsRow(
+        long NextInvoiceNumber, string SolidtimeHost, long SolidtimePort, string SolidtimeDatabase,
+        string SolidtimeUser, string SolidtimePassword, string SolidtimeScript, string InvoiceTheme,
+        string SolidtimeConnectionType, string SolidtimeApiEndpoint, string SolidtimeAuthMode, string SolidtimeApiToken,
+        string SolidtimeOAuthClientId, string SolidtimeOAuthAccessToken, string SolidtimeOAuthRefreshToken,
+        string? SolidtimeOAuthExpiresAt, string SolidtimeApiOrganizationId);
 
     public AppSettings Get()
     {
@@ -447,7 +460,12 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             SELECT next_invoice_number AS NextInvoiceNumber, solidtime_host AS SolidtimeHost, solidtime_port AS SolidtimePort,
                    solidtime_database AS SolidtimeDatabase, solidtime_user AS SolidtimeUser,
                    solidtime_password AS SolidtimePassword, solidtime_script AS SolidtimeScript,
-                   invoice_theme AS InvoiceTheme
+                   invoice_theme AS InvoiceTheme,
+                   solidtime_connection_type AS SolidtimeConnectionType, solidtime_api_endpoint AS SolidtimeApiEndpoint,
+                   solidtime_auth_mode AS SolidtimeAuthMode, solidtime_api_token AS SolidtimeApiToken,
+                   solidtime_oauth_client_id AS SolidtimeOAuthClientId, solidtime_oauth_access_token AS SolidtimeOAuthAccessToken,
+                   solidtime_oauth_refresh_token AS SolidtimeOAuthRefreshToken, solidtime_oauth_expires_at AS SolidtimeOAuthExpiresAt,
+                   solidtime_api_organization_id AS SolidtimeApiOrganizationId
             FROM settings WHERE id = 1
             """);
         return new AppSettings
@@ -460,6 +478,17 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             SolidtimePassword = row.SolidtimePassword,
             SolidtimeScript = row.SolidtimeScript,
             InvoiceTheme = row.InvoiceTheme,
+            SolidtimeConnectionType = row.SolidtimeConnectionType,
+            SolidtimeApiEndpoint = row.SolidtimeApiEndpoint,
+            SolidtimeAuthMode = row.SolidtimeAuthMode,
+            SolidtimeApiToken = row.SolidtimeApiToken,
+            SolidtimeOAuthClientId = row.SolidtimeOAuthClientId,
+            SolidtimeOAuthAccessToken = row.SolidtimeOAuthAccessToken,
+            SolidtimeOAuthRefreshToken = row.SolidtimeOAuthRefreshToken,
+            SolidtimeOAuthExpiresAt = row.SolidtimeOAuthExpiresAt is null
+                ? default
+                : DateTimeOffset.Parse(row.SolidtimeOAuthExpiresAt, CultureInfo.InvariantCulture),
+            SolidtimeApiOrganizationId = row.SolidtimeApiOrganizationId,
         };
     }
 
@@ -472,10 +501,27 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             """
             UPDATE settings SET solidtime_host = $host, solidtime_port = $port,
                    solidtime_database = $database, solidtime_user = $user, solidtime_password = $password,
-                   solidtime_script = $script, invoice_theme = $theme
+                   solidtime_script = $script, invoice_theme = $theme,
+                   solidtime_connection_type = $connectionType, solidtime_api_endpoint = $apiEndpoint,
+                   solidtime_auth_mode = $authMode, solidtime_api_token = $apiToken,
+                   solidtime_oauth_client_id = $oauthClientId, solidtime_oauth_access_token = $oauthAccessToken,
+                   solidtime_oauth_refresh_token = $oauthRefreshToken, solidtime_oauth_expires_at = $oauthExpiresAt,
+                   solidtime_api_organization_id = $apiOrganizationId
             WHERE id = 1
             """,
-            new { host = settings.SolidtimeHost, port = settings.SolidtimePort, database = settings.SolidtimeDatabase, user = settings.SolidtimeUser, password = settings.SolidtimePassword, script = settings.SolidtimeScript, theme = settings.InvoiceTheme });
+            new
+            {
+                host = settings.SolidtimeHost, port = settings.SolidtimePort, database = settings.SolidtimeDatabase,
+                user = settings.SolidtimeUser, password = settings.SolidtimePassword, script = settings.SolidtimeScript,
+                theme = settings.InvoiceTheme,
+                connectionType = settings.SolidtimeConnectionType, apiEndpoint = settings.SolidtimeApiEndpoint,
+                authMode = settings.SolidtimeAuthMode, apiToken = settings.SolidtimeApiToken,
+                oauthClientId = settings.SolidtimeOAuthClientId, oauthAccessToken = settings.SolidtimeOAuthAccessToken,
+                oauthRefreshToken = settings.SolidtimeOAuthRefreshToken,
+                oauthExpiresAt = settings.SolidtimeOAuthExpiresAt == default
+                    ? null : settings.SolidtimeOAuthExpiresAt.ToString("o", CultureInfo.InvariantCulture),
+                apiOrganizationId = settings.SolidtimeApiOrganizationId,
+            });
     }
 
     public void SetNextInvoiceNumber(int value)

@@ -63,3 +63,26 @@ public interface ISettingsRepository
     /// is still refused at finalization time.</summary>
     void SetNextInvoiceNumber(int value);
 }
+
+/// <summary>Platform-neutral credential storage (OS keychain/credential manager). Values never
+/// touch the database; a failure to write must abort the save that triggered it.</summary>
+public interface ISecretStore
+{
+    /// <summary>Returns the stored value, or null when the key is absent.</summary>
+    string? Get(string key);
+
+    /// <summary>Stores (creating or replacing) the value. Throws when the platform store fails.</summary>
+    void Set(string key, string value);
+
+    /// <summary>Removes the value. Absent keys are not an error.</summary>
+    void Delete(string key);
+}
+
+/// <summary>One key per solidtime credential; each migrates and refreshes independently.</summary>
+public static class SecretKeys
+{
+    public const string SolidtimeDbPassword = "InvoicingApp/solidtime-db-password";
+    public const string SolidtimeApiToken = "InvoicingApp/solidtime-api-token";
+    public const string SolidtimeOAuthAccess = "InvoicingApp/solidtime-oauth-access";
+    public const string SolidtimeOAuthRefresh = "InvoicingApp/solidtime-oauth-refresh";
+}

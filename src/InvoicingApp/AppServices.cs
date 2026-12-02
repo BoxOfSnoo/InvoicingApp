@@ -12,19 +12,27 @@ internal static class AppServices
 
     public static void Configure()
     {
-        var config = new DatabaseConfig(System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InvoicingApp", "config.json"));
+        var appData = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InvoicingApp");
+        var config = new DatabaseConfig(System.IO.Path.Combine(appData, "config.json"));
+        var windowState = new WindowStateConfig(System.IO.Path.Combine(appData, "window-state.json"));
         var dbPath = config.Load();
         var db = new SqliteDatabase(dbPath);
 
         Services = new ServiceCollection()
             .AddSingleton(config)
+            .AddSingleton(windowState)
+            .AddSingleton(db)
             .AddSingleton<IBusinessProfileRepository>(new SqliteBusinessProfileRepository(db))
             .AddSingleton<ICustomerRepository>(new SqliteCustomerRepository(db))
             .AddSingleton<IInvoiceRepository>(new SqliteInvoiceRepository(db))
-            .AddSingleton<ISettingsRepository>(new SqliteSettingsRepository(db))
+            .AddSingleton<ISettingsRepository>(new SecretAwareSettingsRepository(
+                new SqliteSettingsRepository(db), SecretStoreFactory.Create(), db))
             .AddSingleton<ITaxRepository>(new SqliteTaxRepository(db))
-            .AddSingleton<ISolidtimeConnector>(new NpgsqlSolidtimeConnector())
+            .AddSingleton<ISolidtimeConnector>(sp => new SolidtimeConnectorRouter(
+                new NpgsqlSolidtimeConnector(),
+                new SolidtimeApiConnector(new HttpClientHandler(), PersistRefreshedTokens(sp))))
+            .AddSingleton(sp => new SolidtimeOAuthService(new HttpClientHandler()))
             .AddSingleton<IReport>(sp => new InvoiceListingReport(
                 sp.GetRequiredService<IInvoiceRepository>(), sp.GetRequiredService<ICustomerRepository>(),
                 sp.GetRequiredService<ITaxRepository>()))
@@ -39,7 +47,18 @@ internal static class AppServices
             .AddSingleton<TaxesViewModel>()
             .AddSingleton<SettingsViewModel>(sp => new SettingsViewModel(
                 sp.GetRequiredService<ISettingsRepository>(), sp.GetRequiredService<ISolidtimeConnector>(), dbPath,
-                sp.GetRequiredService<DatabaseConfig>()))
+                sp.GetRequiredService<DatabaseConfig>(), sp.GetRequiredService<SolidtimeOAuthService>()))
             .BuildServiceProvider();
     }
+
+    /// <summary>OAuth refresh rotated the tokens; persist them so the next pull does not re-refresh.</summary>
+    private static Action<SolidtimeSettings> PersistRefreshedTokens(IServiceProvider sp) => refreshed =>
+    {
+        var repository = sp.GetRequiredService<ISettingsRepository>();
+        var settings = repository.Get();
+        settings.SolidtimeOAuthAccessToken = refreshed.OAuthAccessToken;
+        settings.SolidtimeOAuthRefreshToken = refreshed.OAuthRefreshToken;
+        settings.SolidtimeOAuthExpiresAt = refreshed.OAuthExpiresAt;
+        repository.Save(settings);
+    };
 }
