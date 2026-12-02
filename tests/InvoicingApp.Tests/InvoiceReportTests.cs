@@ -41,6 +41,32 @@ public class InvoiceReportTests : IDisposable
         Assert.Equal(0x25, File.ReadAllBytes(path).First());
     }
 
+    [Fact]
+    public void Generate_LineWithDateAndRef_ProducesDocument()
+    {
+        var profile = new BusinessProfile { Name = "My Dev Shop", Address = "123 St", Email = "me@x.test", PaymentTermsList = ["Net 30"] };
+        var customer = new Customer { Name = "Acme", Address = "456 Ave", Email = "ap@acme.test", HourlyRate = 85m };
+        var invoice = new Invoice
+        {
+            CustomerId = customer.Id,
+            InvoiceDate = new DateOnly(2026, 11, 27),
+            Number = "Invoice00043",
+            Status = InvoiceStatus.Finalized,
+            Lines =
+            [
+                // Same line the editor composes: date + ref + description render as display text.
+                new InvoiceLine { Date = new DateOnly(2026, 10, 30), Ref = "4084", Description = "Swiss Connection", Quantity = 1m, UnitPrice = 166.06m },
+            ],
+        };
+        var data = new InvoiceDocumentData(profile, customer, invoice, InvoiceTotalsCalculator.Calculate(invoice.Lines, []));
+        var path = Path.Combine(_dir, "Invoice00043.pdf");
+
+        InvoiceReport.Generate(data, path);
+
+        Assert.True(File.Exists(path));
+        Assert.True(new FileInfo(path).Length > 1000);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, true); } catch { /* best effort */ }

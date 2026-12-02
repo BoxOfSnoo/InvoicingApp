@@ -232,6 +232,37 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Invoice_RoundTripsLineDateAndRef()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id, ("Work", 1m, 10m));
+        invoice.Lines[0].Date = new DateOnly(2026, 10, 30);
+        invoice.Lines[0].Ref = "4084";
+        invoice.Lines.Add(new InvoiceLine { Description = "No date" });
+        Invoices.Update(invoice);
+
+        var loaded = Invoices.Get(invoice.Id)!;
+        Assert.Equal(new DateOnly(2026, 10, 30), loaded.Lines[0].Date);
+        Assert.Equal("4084", loaded.Lines[0].Ref);
+        Assert.Null(loaded.Lines[1].Date);
+        Assert.Equal("", loaded.Lines[1].Ref);
+    }
+
+    [Fact]
+    public void Invoice_LinesRoundTrip_ThroughGetAll()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id, ("Work", 1m, 10m));
+        invoice.Lines[0].Date = new DateOnly(2026, 10, 27);
+        invoice.Lines[0].Ref = "4083";
+        Invoices.Update(invoice);
+
+        var loaded = Invoices.GetAll().Single(i => i.Id == invoice.Id);
+        Assert.Equal(new DateOnly(2026, 10, 27), loaded.Lines[0].Date);
+        Assert.Equal("4083", loaded.Lines[0].Ref);
+    }
+
+    [Fact]
     public void Invoice_RoundTripsLineKinds()
     {
         var customer = NewCustomer("Acme");
@@ -597,6 +628,34 @@ public sealed class RepositoryTests : IDisposable
         VALUES (1, '2026-10-01', 'finalized', 'Invoice00001', 'hst', '0.13', '0')
         """,
     ];
+
+    [Fact]
+    public void Migration_FromOldSchema_LineDateRefDefaultToNullAndEmpty()
+    {
+        // A pre-011 database opens after migration and its old lines load with null date and empty ref.
+        var path = SqliteDatabaseTests.TempDbPath();
+        using (var connection = new SqliteConnection($"Data Source={path}"))
+        {
+            connection.Open();
+            foreach (var sql in OldSchema)
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = sql;
+                command.ExecuteNonQuery();
+            }
+            using var seed = connection.CreateCommand();
+            seed.CommandText = "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price) VALUES (1, 'Old work', '1', '10')";
+            seed.ExecuteNonQuery();
+        }
+
+        var db = new SqliteDatabase(path);
+        var line = new SqliteInvoiceRepository(db).GetAll().Single().Lines.Single();
+        Assert.Null(line.Date);
+        Assert.Equal("", line.Ref);
+        Assert.Equal("Old work", line.Description);
+
+        try { File.Delete(path); } catch { }
+    }
 
     public void Dispose()
     {

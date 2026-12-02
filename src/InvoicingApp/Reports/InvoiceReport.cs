@@ -149,7 +149,7 @@ public static class InvoiceReport
                     }
 
                     var description = table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
-                        .Text(line.Description);
+                        .Text(line.DisplayText);
                     if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3)
@@ -245,7 +245,7 @@ public static class InvoiceReport
                         continue;
                     }
 
-                    var description = table.Cell().Background(background).Padding(5).Text(line.Description);
+                    var description = table.Cell().Background(background).Padding(5).Text(line.DisplayText);
                     if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().Background(background).Padding(5).AlignRight().Text(Number(computed.Quantity));
@@ -333,7 +333,7 @@ public static class InvoiceReport
                         continue;
                     }
 
-                    var description = table.Cell().PaddingVertical(7).Text(line.Description);
+                    var description = table.Cell().PaddingVertical(7).Text(line.DisplayText);
                     if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().PaddingVertical(7).AlignRight().Text(Number(computed.Quantity));
@@ -433,7 +433,7 @@ public static class InvoiceReport
                         continue;
                     }
 
-                    var description = table.Cell().Background(background).Padding(6).Text(line.Description);
+                    var description = table.Cell().Background(background).Padding(6).Text(line.DisplayText);
                     if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().Background(background).Padding(6).AlignRight().Text(Number(computed.Quantity));
@@ -521,7 +521,7 @@ public static class InvoiceReport
                         continue;
                     }
 
-                    var description = table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(line.Description);
+                    var description = table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).Text(line.DisplayText);
                     if (computed.IsSummary)
                         description.SemiBold();
                     table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4).AlignRight().Text(Number(computed.Quantity));
@@ -561,7 +561,7 @@ public static class InvoiceReport
             return background is { } bg ? c.Background(bg) : c;
         }
 
-        Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.Description)
+        Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
             .FontSize(8).FontColor(Colors.Grey.Darken1);
         Cell().PaddingVertical(1).AlignRight().Text(Number(computed.Quantity)).FontSize(8).FontColor(Colors.Grey.Darken1);
         Cell();
@@ -578,7 +578,7 @@ public static class InvoiceReport
             return background is { } bg ? c.Background(bg) : c;
         }
 
-        Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.Description)
+        Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
             .FontSize(8).Italic().FontColor(Colors.Grey.Darken1);
         Cell();
         Cell();

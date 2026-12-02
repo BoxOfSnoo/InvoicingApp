@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+        x:Class="InvoicingApp.Views.PasteMappingDialog"
+        x:DataType="vm:PasteMappingViewModel"
+        Title="Paste lines — choose columns"
+        Width="560" Height="500"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="16" Spacing="10">
+    <TextBlock Text="The pasted layout has extra or unexpected columns. Map line fields to columns (blank = none):" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="*,180">
+      <TextBlock Text="Date" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding DateIndex}" />
+    </Grid>
+    <Grid ColumnDefinitions="*,180">
+      <TextBlock Text="Reference" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding ReferenceIndex}" />
+    </Grid>
+    <Grid ColumnDefinitions="*,180">
+      <TextBlock Text="Description" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding DescriptionIndex}" />
+    </Grid>
+    <Grid ColumnDefinitions="*,180">
+      <TextBlock Text="Amount (optional)" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Headers}" SelectedIndex="{Binding AmountIndex}" />
+    </Grid>
+    <TextBlock Text="Example row (first pasted row, verbatim):" />
+    <ListBox ItemsSource="{Binding ExampleCells}" MinHeight="60" MaxHeight="140" />
+    <TextBlock Text="Preview of how the example row parses:" />
+    <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+      <Button Content="Paste" Click="OnPaste" />
+      <Button Content="Cancel" Click="OnCancel" />
+    </StackPanel>
+  </StackPanel>
+</Window>

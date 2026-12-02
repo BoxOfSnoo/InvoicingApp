@@ -223,10 +223,11 @@ public class SolidtimePickerViewModelTests
         Assert.Equal(85m, summary.DisplayUnitPrice);   // blended: (4+7.5)×85 / 11.5
         Assert.Equal(
         [
-            ("Nov 03 – Feature A (01:30)", 4m, 85m),
-            ("Nov 03 – Feature B (01:30)", 7.5m, 85m),
-            ("Nov 03 – Feature C (01:30)", 0m, 90m),     // unrated entry falls back to customer rate
+            ("Feature A (01:30)", 4m, 85m),
+            ("Feature B (01:30)", 7.5m, 85m),
+            ("Feature C (01:30)", 0m, 90m),     // unrated entry falls back to customer rate
         ], lines.Skip(1).Select(l => (l.Description, l.Quantity, l.UnitPrice)));
+        Assert.All(lines.Skip(1), l => Assert.Equal(new DateOnly(DateTime.Today.Year, 11, 3), l.Date));
         Assert.All(lines.Skip(1), l => Assert.Equal(1, l.Level));
     }
 

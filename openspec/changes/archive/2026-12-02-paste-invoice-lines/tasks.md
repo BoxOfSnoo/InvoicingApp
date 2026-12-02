@@ -1,0 +1,25 @@
+# Tasks
+
+## 1. Line model and storage
+
+- [x] 1.1 Add a nullable typed `Date` (e.g. `DateTime`/`DateOnly`) and an observable string `Ref` to `InvoiceLine` in `Models.cs`, plus a composed display text (e.g. `DisplayText`: `"<MMM-dd date> – <Ref> <Description>"` omitting empty parts; notes/subtotals and lines with neither field render the description alone). Date formatting happens only here, never at storage. Extend line change-notification so edits to the new fields mark the draft dirty. Verify with unit tests: composition with both, one, and neither field present, and the date rendering as `MMM-dd`.
+- [x] 1.2 Add migration `011_line_date_ref.sql`: `ALTER TABLE invoice_lines ADD COLUMN date TEXT NULL; ADD COLUMN ref TEXT NOT NULL DEFAULT '';` (no backfill). Update `Repositories.cs` line insert/read (`InsertLine`, `ToLine`, the two line SELECTs) to carry both columns, storing the date in the same format `invoices.invoice_date` uses. Verify with `RepositoryTests`: save a draft with date/ref, reload, fields round-trip; existing DB opens and old lines load with null date and empty ref.
+
+## 2. Clipboard TSV parser
+
+- [x] 2.1 Add a clipboard-text parser to `SpreadsheetImport.cs` (sibling of `SpreadsheetReader`): split rows on `\r\n`/`\n`, cells on tabs, honor Excel's double-quote wrapping (quoted cells may contain tabs/newlines; `""` is a literal quote), trim cell edges. Parsing takes a field-to-column mapping, defaulting to positional: date, reference, description, optional amount. The date is parsed with current-culture then invariant fallback; an unparseable date leaves the field null and its raw text is kept at the start of the description. Amount strips currency symbols before `InvoiceImporter.TryDecimal`-style culture fallback. Add a layout check that reports column count and whether positional parsing fails (date unparseable or amount non-numeric after symbol strip). Return lines with Date/Ref/Description populated, quantity 1, unit price = parsed amount or 0. Verify with unit tests: rows with and without amount, amount with currency symbol, quoted multi-line cell, trailing-space trim, empty-description skip count, unparseable date falling back into the description.
+
+## 3. Paste command and editor columns
+
+- [x] 3.1 Add a `PasteLines` relay command to `InvoiceListViewModel` guarded by `IsDraft`: read clipboard text via the view (Avalonia `Clipboard.GetTextAsync`), run the layout check, and either import positionally (fits) or open the mapping picker (extra columns or format failure), appending through the existing `AddImportedLines` and setting a status message reporting added and skipped counts. Verify with a view-model test pasting sample TSV into a draft and asserting line fields, totals, and status; plus a test that a finalized invoice refuses the paste.
+- [x] 3.2 In `InvoiceListView.axaml`, add a Date column (calendar picker, editable text with validation) and a Ref text column to the draft line editor, and a "Paste Lines" button next to Add Line/Add Note/Add Subtotal, disabled unless a draft is selected. Verify by running `builds/Debug/InvoicingApp.exe`: paste the 5-row sample, edit a date and ref inline, save, reopen — values persist.
+- [x] 3.3 Add a mapping-picker dialog (Avalonia window or `ContentDialog`): one combo per field (date, reference, description, amount) offering pasted columns 1..N or none, the example row's cells displayed verbatim, and a live preview of how the example row parses under the current choices. Initial guess: positional order, with amount defaulted to the last purely numeric column. Confirm returns the mapping to `PasteLines`; nothing is persisted. Verify with view-model tests: a six-column paste opens the picker state, applying a mapping produces the expected fields, and a shifted-columns paste (date not first) opens the picker rather than falling back.
+
+## 4. Solidtime and rendering
+
+- [x] 4.1 Change `SolidtimeProjection` in `Solidtime.cs`: child lines store the entry date in the line's Date field; `Detail` composes from the stored fields (date rendered `MMM-dd`) so the exported child line reads "Oct-27 – <description> (<time spent>)". Verify a unit test asserting the Date field holds the entry's date for a known entry and existing `SolidtimeRoundingTests`/projection tests still pass.
+- [x] 4.2 Switch line rendering in `InvoiceReport.cs` and `InvoiceExcelReport.cs` from raw `Description` to the composed display text (date formatted `MMM-dd` at render). Verify with the existing report tests plus a new case: a line dated October 30 2026 with ref "4084" renders "Oct-30 – 4084 Swiss Connection" in PDF and Excel output.
+
+## 5. Integration check
+
+- [x] 5.1 Run the full test suite (`dotnet test`) and publish both configurations to `builds/`; manual smoke test: paste the 5-row sample without amounts and with amounts, paste a wider block through the mapping picker, confirm Date/Ref columns, unit prices, quantity 1, totals, save and reopen; import solidtime entries and confirm the `MMM-dd` date in the Date field; open a pre-migration database and confirm old invoices load unchanged.

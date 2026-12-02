@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace InvoicingApp.Core;
 
@@ -136,13 +138,27 @@ public static class SolidtimeProjection
             },
         };
         foreach (var entry in entries)
-            lines.Add(new InvoiceLine
+        {
+            var line = new InvoiceLine
             {
-                Description = Detail(entry),
                 Quantity = entry.Hours,
                 UnitPrice = entry.BillableRate ?? customerRate,
                 Level = 1,
-            });
+            };
+            // TaskDate is a "Mon DD" string without a year; the entry's year is unknown
+            // to the extraction script, so the current year is assumed.
+            if (DateOnly.TryParse($"{entry.TaskDate} {DateTime.Today.Year}", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            {
+                line.Date = date;
+                line.Description = $"{entry.Description} ({entry.TimeSpent})";
+            }
+            else
+            {
+                // Unrecognized date strings keep the old single-text form.
+                line.Description = Detail(entry);
+            }
+            lines.Add(line);
+        }
         InvoiceLineHierarchy.Apply(lines);
         return lines;
     }

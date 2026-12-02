@@ -70,6 +70,21 @@ public class InvoiceExcelReportTests : IDisposable
     }
 
     [Fact]
+    public void Generate_LineWithDateAndRef_RendersComposedDisplayText()
+    {
+        var data = Sample(1m, 166.06m);
+        data.Invoice.Lines[0].Date = new DateOnly(2026, 10, 30);
+        data.Invoice.Lines[0].Ref = "4084";
+        data.Invoice.Lines[0].Description = "Swiss Connection";
+        var path = Path.Combine(_dir, "dated.xlsx");
+
+        InvoiceExcelReport.Generate(data, path);
+
+        using var workbook = new XLWorkbook(path);
+        Assert.Equal("Oct-30 – 4084 Swiss Connection", workbook.Worksheets.First().Cell(13, 1).GetString());
+    }
+
+    [Fact]
     public void Generate_WritesRolledUpQuantityForSummaryLine()
     {
         var data = Sample(1m, 100m);

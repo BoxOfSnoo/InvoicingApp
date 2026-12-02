@@ -27,6 +27,9 @@ public partial class InvoiceListViewModel : ObservableObject
     [ObservableProperty] public partial string Notes { get; set; } = "";
     [ObservableProperty] public partial string? StatusMessage { get; set; }
     [ObservableProperty] public partial InvoiceTotals? Totals { get; set; }
+    /// <summary>Parsed clipboard data awaiting the column-mapping picker; the view
+    /// shows the picker dialog while this is set.</summary>
+    [ObservableProperty] public partial ImportPreview? PendingPaste { get; set; }
 
     /// <summary>Editor is editable only while the selected invoice is a draft (or new).
     /// Finalized and paid invoices are immutable.</summary>
@@ -313,6 +316,59 @@ public partial class InvoiceListViewModel : ObservableObject
     }
 
     public void SetStatus(string message) => StatusMessage = message;
+
+    /// <summary>Reads clipboard text supplied by the view and appends detail lines.
+    /// Positional data imports directly; unexpected layouts open the mapping picker.</summary>
+    [RelayCommand]
+    private void PasteLines(string? text)
+    {
+        if (!IsDraft)
+        {
+            StatusMessage = "Pasting requires a draft.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            StatusMessage = "Clipboard is empty.";
+            return;
+        }
+
+        var preview = ClipboardParser.Read(text);
+        if (preview.Rows.Count == 0)
+        {
+            StatusMessage = "Clipboard has no rows to paste.";
+            return;
+        }
+
+        if (ClipboardParser.FitsPositional(preview))
+        {
+            ImportPaste(preview, PasteMapping.Positional(preview.Headers.Count));
+            return;
+        }
+
+        PendingPaste = preview;
+    }
+
+    /// <summary>Mapping confirmed in the picker dialog.</summary>
+    public void ConfirmPasteMapping(PasteMapping mapping)
+    {
+        if (PendingPaste is not { } preview) return;
+        PendingPaste = null;
+        ImportPaste(preview, mapping);
+    }
+
+    /// <summary>Picker dismissed; nothing is imported.</summary>
+    public void CancelPaste() => PendingPaste = null;
+
+    private void ImportPaste(ImportPreview preview, PasteMapping mapping)
+    {
+        var (lines, errors) = PasteImporter.Import(preview, mapping);
+        var skipped = preview.Rows.Count - lines.Count;
+        AddImportedLines(lines);
+        StatusMessage = lines.Count > 0
+            ? $"Pasted {lines.Count} lines, skipped {skipped} rows. Save the invoice to persist them."
+            : $"Pasted 0 lines. {errors.FirstOrDefault() ?? "No rows produced a line."}";
+    }
 
     [RelayCommand]
     private void FinalizeInvoice()

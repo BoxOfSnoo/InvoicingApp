@@ -210,7 +210,7 @@ public sealed class SqliteCustomerRepository(SqliteDatabase db) : ICustomerRepos
 public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceRepository
 {
     private sealed record InvoiceRow(long Id, long CustomerId, string InvoiceDate, string Notes, string Status, string? Number, string? PaymentDate);
-    private sealed record LineRow(long InvoiceId, long Id, string Description, string Quantity, string UnitPrice, long Level, string Kind);
+    private sealed record LineRow(long InvoiceId, long Id, string Description, string Quantity, string UnitPrice, long Level, string Kind, string? Date, string Ref);
     private sealed record InvoiceTaxRow(long InvoiceId, long Position, string Name, string Rate, string Registration);
 
     private const string Select = """
@@ -224,7 +224,7 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
         using var connection = db.Open();
         var invoices = connection.Query<InvoiceRow>(Select + " ORDER BY id").Select(ToInvoice).ToList();
         foreach (var lines in connection.Query<LineRow>(
-                     "SELECT invoice_id AS InvoiceId, id AS Id, description AS Description, quantity AS Quantity, unit_price AS UnitPrice, level AS Level, kind AS Kind FROM invoice_lines ORDER BY id")
+                     "SELECT invoice_id AS InvoiceId, id AS Id, description AS Description, quantity AS Quantity, unit_price AS UnitPrice, level AS Level, kind AS Kind, date AS Date, ref AS Ref FROM invoice_lines ORDER BY id")
                      .GroupBy(r => r.InvoiceId))
             invoices.Single(i => i.Id == (int)lines.Key).Lines = lines.Select(ToLine).ToList();
         LoadTaxes(connection, invoices);
@@ -373,13 +373,13 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
     {
         line.InvoiceId = invoiceId;
         line.Id = (int)connection.ExecuteScalar<long>(
-            "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, level, kind) VALUES ($invoiceId, $description, $quantity, $unitPrice, $level, $kind) RETURNING id",
-            new { invoiceId, description = line.Description, quantity = line.Quantity, unitPrice = line.UnitPrice, level = line.Level, kind = KindToString(line.Kind) }, transaction);
+            "INSERT INTO invoice_lines (invoice_id, description, quantity, unit_price, level, kind, date, ref) VALUES ($invoiceId, $description, $quantity, $unitPrice, $level, $kind, $date, $ref) RETURNING id",
+            new { invoiceId, description = line.Description, quantity = line.Quantity, unitPrice = line.UnitPrice, level = line.Level, kind = KindToString(line.Kind), date = line.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), @ref = line.Ref }, transaction);
     }
 
     private static void LoadLines(IDbConnection connection, Invoice invoice) =>
         invoice.Lines = connection.Query<LineRow>(
-            "SELECT invoice_id AS InvoiceId, id AS Id, description AS Description, quantity AS Quantity, unit_price AS UnitPrice, level AS Level, kind AS Kind FROM invoice_lines WHERE invoice_id = $invoiceId ORDER BY id",
+            "SELECT invoice_id AS InvoiceId, id AS Id, description AS Description, quantity AS Quantity, unit_price AS UnitPrice, level AS Level, kind AS Kind, date AS Date, ref AS Ref FROM invoice_lines WHERE invoice_id = $invoiceId ORDER BY id",
             new { invoiceId = invoice.Id })
             .Select(ToLine)
             .ToList();
@@ -414,6 +414,8 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             "subtotal" => LineKind.Subtotal,
             _ => LineKind.Normal,
         },
+        Date = r.Date is null ? null : DateOnly.Parse(r.Date, CultureInfo.InvariantCulture),
+        Ref = r.Ref,
     };
 
     private static string KindToString(LineKind kind) => kind switch

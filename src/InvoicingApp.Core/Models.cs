@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace InvoicingApp.Core;
@@ -91,6 +92,10 @@ public partial class InvoiceLine : ObservableObject
     [ObservableProperty] public partial string Description { get; set; } = "";
     [ObservableProperty] public partial decimal Quantity { get; set; }
     [ObservableProperty] public partial decimal UnitPrice { get; set; }
+    /// <summary>Optional line date, stored unformatted; rendered MMM-dd at composition time only.</summary>
+    [ObservableProperty] public partial DateOnly? Date { get; set; }
+    /// <summary>Optional reference number, e.g. a commission sheet row reference.</summary>
+    [ObservableProperty] public partial string Ref { get; set; } = "";
     /// <summary>Outline level: 0 = main line, deeper = child of the preceding shallower line. Children roll into their summary line.</summary>
     [ObservableProperty] public partial int Level { get; set; }
     /// <summary>Kind of line: priced normal line, note or subtotal. Notes and subtotals never add to the subtotal.</summary>
@@ -105,6 +110,19 @@ public partial class InvoiceLine : ObservableObject
     public decimal Total => Quantity * UnitPrice;
     /// <summary>Total used for display and exports: the rolled-up amount on summary lines, qty × price otherwise.</summary>
     public decimal DisplayTotal => ComputedTotal ?? Total;
+    /// <summary>Composed line text for reports and exports: "Oct-30 – 4084 Swiss Connection".
+    /// Empty parts are omitted; with neither date nor reference this is the description alone.</summary>
+    public string DisplayText
+    {
+        get
+        {
+            var head = Date is { } date ? date.ToString("MMM-dd", CultureInfo.InvariantCulture) : "";
+            if (head.Length > 0 && (Ref.Length > 0 || Description.Length > 0)) head += " – ";
+            if (Ref.Length > 0 && Description.Length > 0) head += Ref + " " + Description;
+            else head += Ref + Description;
+            return head;
+        }
+    }
     /// <summary>Leading indent for the editor row, by outline level.</summary>
     public double IndentWidth => 12 + Level * 16;
 
@@ -127,6 +145,10 @@ public partial class InvoiceLine : ObservableObject
         OnPropertyChanged(nameof(IndentWidth));
         OnPropertyChanged(nameof(CanPromote));
     }
+
+    // DisplayText composes the three; without these notifications the exported text never re-renders on edit.
+    partial void OnDateChanged(DateOnly? value) => OnPropertyChanged(nameof(DisplayText));
+    partial void OnRefChanged(string value) => OnPropertyChanged(nameof(DisplayText));
 
     // DisplayTotal is computed from these three; without these notifications the row total never re-renders on edit.
     partial void OnQuantityChanged(decimal value) => OnPropertyChanged(nameof(DisplayTotal));

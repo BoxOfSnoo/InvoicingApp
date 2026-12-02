@@ -30,3 +30,13 @@ public class DecimalConverter : IValueConverter
         return AvaloniaProperty.UnsetValue;
     }
 }
+
+/// <summary>Converts between the line's DateOnly? and the picker's DateTime?.</summary>
+public class DateOnlyConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => (value as DateOnly?)?.ToDateTime(TimeOnly.MinValue);
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => (value as DateTime?) is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
+}

@@ -86,7 +86,7 @@ public static class InvoiceExcelReport
             {
                 // Child line: rolled into its summary line, so no total of its own.
                 var cell = sheet.Cell(row, 1);
-                cell.Value = line.Description;
+                cell.Value = line.DisplayText;
                 cell.Style.Font.FontSize = 9;
                 cell.Style.Font.Italic = true;
                 cell.Style.Font.FontColor = XLColor.Gray;
@@ -101,7 +101,7 @@ public static class InvoiceExcelReport
                 continue;
             }
 
-            Cell(1, line.Description);
+            Cell(1, line.DisplayText);
             // Rolled-up quantity: a summary line's raw qty is only its own share, not the group's.
             Number(2, computed.Quantity);
             Money(3, computed.UnitPrice);

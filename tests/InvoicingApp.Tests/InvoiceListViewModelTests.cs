@@ -628,4 +628,79 @@ public class InvoiceListViewModelTests
         Assert.Equal(2, vm.Customers.Count);
         Assert.Equal(acme.Id, vm.SelectedCustomer!.Id);
     }
+
+    [Fact]
+    public void PasteLines_IntoDraft_AddsLinesWithFieldsAndStatus()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        var text = string.Join("\r\n",
+            "Oct 30 2026\t4084\tSwiss Connection",
+            "Oct 27 2026\t4083\tMaster Clockmakers\t12.00",
+            "Oct 31 2026\t4085\t");
+        vm.PasteLinesCommand.Execute(text);
+
+        Assert.Null(vm.PendingPaste);
+        Assert.Equal(2, vm.Lines.Count);
+        Assert.Equal(new DateOnly(2026, 10, 30), vm.Lines[0].Date);
+        Assert.Equal("4084", vm.Lines[0].Ref);
+        Assert.Equal("Swiss Connection", vm.Lines[0].Description);
+        Assert.Equal(1m, vm.Lines[0].Quantity);
+        Assert.Equal(0m, vm.Lines[0].UnitPrice);
+        Assert.Equal(12.00m, vm.Lines[1].UnitPrice);
+        Assert.Equal(12m, vm.Totals!.Subtotal);
+        Assert.StartsWith("Pasted 2 lines, skipped 1 row", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void PasteLines_FinalizedInvoice_Refused()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Status = InvoiceStatus.Finalized;
+        vm.SelectedInvoice = invoice;
+
+        vm.PasteLinesCommand.Execute("Oct 30 2026\t4084\tSwiss Connection");
+
+        Assert.Empty(vm.Lines);
+        Assert.Equal("Pasting requires a draft.", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void PasteLines_UnexpectedLayout_OpensPickerThenImportsMapping()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        vm.PasteLinesCommand.Execute("Ref 12\tOct 30 2026\tSwiss Connection\t166.06\textra");
+        Assert.NotNull(vm.PendingPaste);
+        Assert.Empty(vm.Lines);
+
+        vm.ConfirmPasteMapping(new PasteMapping(Date: 1, Reference: 0, Description: 2, Amount: 3));
+
+        Assert.Null(vm.PendingPaste);
+        Assert.Single(vm.Lines);
+        Assert.Equal(new DateOnly(2026, 10, 30), vm.Lines[0].Date);
+        Assert.Equal("Ref 12", vm.Lines[0].Ref);
+        Assert.Equal("Swiss Connection", vm.Lines[0].Description);
+        Assert.Equal(166.06m, vm.Lines[0].UnitPrice);
+    }
+
+    [Fact]
+    public void CancelPaste_ClearsPendingPaste()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        vm.PasteLinesCommand.Execute("a\tb\tc\td\te\tf");
+        Assert.NotNull(vm.PendingPaste);
+
+        vm.CancelPaste();
+        Assert.Null(vm.PendingPaste);
+        Assert.Empty(vm.Lines);
+    }
 }

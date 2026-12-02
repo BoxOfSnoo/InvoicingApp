@@ -1,5 +1,6 @@
 using System;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using InvoicingApp.Core;
@@ -33,6 +34,25 @@ public partial class InvoiceListView : UserControl
         var dialog = new ImportDialog { DataContext = dialogViewModel };
         if (await dialog.ShowDialog<bool>(owner) && dialogViewModel.ImportedLines is { Count: > 0 } lines)
             vm.AddImportedLines(lines);
+    }
+
+    private async void OnPasteLines(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InvoiceListViewModel vm || !vm.IsDraft) return;
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+
+        var text = owner.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
+        vm.PasteLinesCommand.Execute(text);
+
+        if (vm.PendingPaste is { } preview)
+        {
+            var dialogViewModel = new PasteMappingViewModel(preview);
+            var dialog = new PasteMappingDialog { DataContext = dialogViewModel };
+            if (await dialog.ShowDialog<bool>(owner))
+                vm.ConfirmPasteMapping(dialogViewModel.Mapping);
+            else
+                vm.CancelPaste();
+        }
     }
 
     private async void OnPullSolidtime(object? sender, RoutedEventArgs e)
