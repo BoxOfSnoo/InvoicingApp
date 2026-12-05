@@ -17,6 +17,8 @@ public partial class SettingsViewModel : ObservableObject
     private string _oauthAccessToken = "";
     private string _oauthRefreshToken = "";
     private DateTimeOffset _oauthExpiresAt;
+    // Suppresses the AppTheme persistence hook while the view model loads from the repository.
+    private bool _loading;
 
     /// <summary>App database file location, shown so the user can back it up.</summary>
     public string DatabasePath { get; }
@@ -55,6 +57,20 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Theme names shown in the Invoice tab's selection list.</summary>
     public static string[] Themes => AppSettings.InvoiceThemes;
 
+    public static string[] AppThemeOptions => AppSettings.AppThemes;
+
+    /// <summary>Application UI theme: "Light", "Dark" or "System". Applied by the view layer.</summary>
+    [ObservableProperty] public partial string AppTheme { get; set; } = "System";
+
+    partial void OnAppThemeChanged(string value)
+    {
+        if (_loading) return;
+        // Persist immediately through a fresh read so only this field changes.
+        var settings = _repository.Get();
+        settings.AppTheme = value;
+        _repository.Save(settings);
+    }
+
     /// <summary>Records a validated database path as the active one. Applies immediately; remembered for next launch.</summary>
     public void SwitchDatabase(string path)
     {
@@ -71,6 +87,7 @@ public partial class SettingsViewModel : ObservableObject
         _config = config;
         DatabasePath = databasePath;
         var settings = repository.Get();
+        _loading = true;
         Host = settings.SolidtimeHost;
         Port = settings.SolidtimePort.ToString(CultureInfo.InvariantCulture);
         Database = settings.SolidtimeDatabase;
@@ -91,6 +108,8 @@ public partial class SettingsViewModel : ObservableObject
         SelectedTheme = AppSettings.InvoiceThemes.Contains(settings.InvoiceTheme)
             ? settings.InvoiceTheme
             : AppSettings.InvoiceThemes[0];
+        AppTheme = AppSettings.AppThemes.Contains(settings.AppTheme) ? settings.AppTheme : "System";
+        _loading = false;
         NextInvoiceNumberText = settings.NextInvoiceNumber.ToString(CultureInfo.InvariantCulture);
     }
 
@@ -126,6 +145,7 @@ public partial class SettingsViewModel : ObservableObject
         SolidtimePassword = Password,
         SolidtimeScript = Script,
         InvoiceTheme = SelectedTheme,
+        AppTheme = AppTheme,
         SolidtimeConnectionType = UseApi ? "api" : "db",
         SolidtimeApiEndpoint = ApiEndpoint.Trim(),
         SolidtimeAuthMode = UseOAuth ? "oauth" : "token",

@@ -449,7 +449,7 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
 {
     private sealed record SettingsRow(
         long NextInvoiceNumber, string SolidtimeHost, long SolidtimePort, string SolidtimeDatabase,
-        string SolidtimeUser, string SolidtimePassword, string SolidtimeScript, string InvoiceTheme,
+        string SolidtimeUser, string SolidtimePassword, string SolidtimeScript, string InvoiceTheme, string AppTheme,
         string SolidtimeConnectionType, string SolidtimeApiEndpoint, string SolidtimeAuthMode, string SolidtimeApiToken,
         string SolidtimeOAuthClientId, string SolidtimeOAuthAccessToken, string SolidtimeOAuthRefreshToken,
         string? SolidtimeOAuthExpiresAt, string SolidtimeApiOrganizationId);
@@ -462,7 +462,7 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             SELECT next_invoice_number AS NextInvoiceNumber, solidtime_host AS SolidtimeHost, solidtime_port AS SolidtimePort,
                    solidtime_database AS SolidtimeDatabase, solidtime_user AS SolidtimeUser,
                    solidtime_password AS SolidtimePassword, solidtime_script AS SolidtimeScript,
-                   invoice_theme AS InvoiceTheme,
+                   invoice_theme AS InvoiceTheme, app_theme AS AppTheme,
                    solidtime_connection_type AS SolidtimeConnectionType, solidtime_api_endpoint AS SolidtimeApiEndpoint,
                    solidtime_auth_mode AS SolidtimeAuthMode, solidtime_api_token AS SolidtimeApiToken,
                    solidtime_oauth_client_id AS SolidtimeOAuthClientId, solidtime_oauth_access_token AS SolidtimeOAuthAccessToken,
@@ -480,6 +480,7 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             SolidtimePassword = row.SolidtimePassword,
             SolidtimeScript = row.SolidtimeScript,
             InvoiceTheme = row.InvoiceTheme,
+            AppTheme = row.AppTheme,
             SolidtimeConnectionType = row.SolidtimeConnectionType,
             SolidtimeApiEndpoint = row.SolidtimeApiEndpoint,
             SolidtimeAuthMode = row.SolidtimeAuthMode,
@@ -503,7 +504,7 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             """
             UPDATE settings SET solidtime_host = $host, solidtime_port = $port,
                    solidtime_database = $database, solidtime_user = $user, solidtime_password = $password,
-                   solidtime_script = $script, invoice_theme = $theme,
+                   solidtime_script = $script, invoice_theme = $theme, app_theme = $appTheme,
                    solidtime_connection_type = $connectionType, solidtime_api_endpoint = $apiEndpoint,
                    solidtime_auth_mode = $authMode, solidtime_api_token = $apiToken,
                    solidtime_oauth_client_id = $oauthClientId, solidtime_oauth_access_token = $oauthAccessToken,
@@ -515,7 +516,7 @@ public sealed class SqliteSettingsRepository(SqliteDatabase db) : ISettingsRepos
             {
                 host = settings.SolidtimeHost, port = settings.SolidtimePort, database = settings.SolidtimeDatabase,
                 user = settings.SolidtimeUser, password = settings.SolidtimePassword, script = settings.SolidtimeScript,
-                theme = settings.InvoiceTheme,
+                theme = settings.InvoiceTheme, appTheme = settings.AppTheme,
                 connectionType = settings.SolidtimeConnectionType, apiEndpoint = settings.SolidtimeApiEndpoint,
                 authMode = settings.SolidtimeAuthMode, apiToken = settings.SolidtimeApiToken,
                 oauthClientId = settings.SolidtimeOAuthClientId, oauthAccessToken = settings.SolidtimeOAuthAccessToken,

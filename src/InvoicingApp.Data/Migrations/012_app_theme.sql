@@ -1,0 +1,1 @@
+ALTER TABLE settings ADD COLUMN app_theme TEXT NOT NULL DEFAULT 'System';

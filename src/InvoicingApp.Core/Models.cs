@@ -162,6 +162,9 @@ public sealed class AppSettings
     public static readonly string[] InvoiceThemes =
         ["Classic Minimal", "Modern Accent", "Elegant Boutique", "Bold Statement", "Compact Pro"];
 
+    /// <summary>Application UI themes; "System" follows the OS setting.</summary>
+    public static readonly string[] AppThemes = ["Light", "Dark", "System"];
+
     public int NextInvoiceNumber { get; set; } = 1;
     public string SolidtimeHost { get; set; } = "";
     public int SolidtimePort { get; set; } = 5432;
@@ -181,4 +184,5 @@ public sealed class AppSettings
     public DateTimeOffset SolidtimeOAuthExpiresAt { get; set; }
     public string SolidtimeApiOrganizationId { get; set; } = "";
     public string InvoiceTheme { get; set; } = InvoiceThemes[0];
+    public string AppTheme { get; set; } = "System";
 }

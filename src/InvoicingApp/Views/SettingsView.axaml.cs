@@ -23,6 +23,7 @@ public partial class SettingsView : UserControl
         {
             Subscribe(vm);
             RenderPreview(vm.SelectedTheme);
+            App.ApplyAppTheme(vm.AppTheme);
         }
 
         DataContextChanged += (s, e) =>
@@ -31,6 +32,7 @@ public partial class SettingsView : UserControl
             {
                 Subscribe(current);
                 RenderPreview(current.SelectedTheme);
+                App.ApplyAppTheme(current.AppTheme);
             }
         };
 
@@ -58,9 +60,11 @@ public partial class SettingsView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SettingsViewModel.SelectedTheme)
-            && sender is SettingsViewModel vm)
+        if (sender is not SettingsViewModel vm) return;
+        if (e.PropertyName == nameof(SettingsViewModel.SelectedTheme))
             RenderPreview(vm.SelectedTheme);
+        else if (e.PropertyName == nameof(SettingsViewModel.AppTheme))
+            App.ApplyAppTheme(vm.AppTheme);
     }
 
     /// <summary>Renders the selected theme's sample invoice to PNG and shows it.</summary>
