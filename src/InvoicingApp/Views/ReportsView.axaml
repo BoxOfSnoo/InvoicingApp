@@ -1,8 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+             xmlns:local="clr-namespace:InvoicingApp"
              x:Class="InvoicingApp.Views.ReportsView"
              x:DataType="vm:ReportsViewModel">
+    <UserControl.Resources>
+        <local:EnabledColorConverter x:Key="EnabledColor" />
+        <local:GeometryStringConverter x:Key="GeometryString" />
+        <x:String x:Key="IconPlay">M8 5l11 7-11 7z</x:String>
+        <x:String x:Key="IconDoc">M6 2h8l4 4v16H6zM14 2v4h4M12 11v6M9 14l3 3 3-3</x:String>
+        <x:String x:Key="IconGrid">M4 4h16v16H4zM4 10h16M4 16h16M10 4v16</x:String>
+        <x:String x:Key="IconCsv">M6 2h8l4 4v16H6zM14 2v4h4M9 13h6M9 17h4</x:String>
+    </UserControl.Resources>
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="16,12,16,0" Spacing="10">
             <TextBlock Text="Reports" FontSize="18" FontWeight="Bold" />
@@ -29,13 +38,44 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Run" Command="{Binding RunReportCommand}" />
-                <Button Content="Export PDF" Click="OnExportPdf" />
-                <Button Content="Export Excel" Click="OnExportExcel" />
-                <Button Content="Export CSV" Click="OnExportCsv" />
-            </StackPanel>
+        </StackPanel>
+        <!-- Toolbar anchored to the bottom edge; icons dim to gray while disabled. -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="16,10,16,16" Spacing="6">
             <TextBlock Text="{Binding StatusText}" Foreground="Green" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Command="{Binding RunReportCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                              Stroke="#2E7D32"
+                              Data="{Binding Source={StaticResource IconPlay}, Converter={StaticResource GeometryString}}" />
+                        <TextBlock Text="Run" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnExportPdf" IsEnabled="{Binding HasResult}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                              Stroke="{Binding HasResult, Converter={StaticResource EnabledColor}, ConverterParameter=#6A1B9A}"
+                              Data="{Binding Source={StaticResource IconDoc}, Converter={StaticResource GeometryString}}" />
+                        <TextBlock Text="PDF" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnExportExcel" IsEnabled="{Binding HasResult}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                              Stroke="{Binding HasResult, Converter={StaticResource EnabledColor}, ConverterParameter=#217346}"
+                              Data="{Binding Source={StaticResource IconGrid}, Converter={StaticResource GeometryString}}" />
+                        <TextBlock Text="Excel" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Click="OnExportCsv" IsEnabled="{Binding HasResult}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                              Stroke="{Binding HasResult, Converter={StaticResource EnabledColor}, ConverterParameter=#00695C}"
+                              Data="{Binding Source={StaticResource IconCsv}, Converter={StaticResource GeometryString}}" />
+                        <TextBlock Text="CSV" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </StackPanel>
         <DataGrid x:Name="Preview"
                   Margin="16,10,16,16"

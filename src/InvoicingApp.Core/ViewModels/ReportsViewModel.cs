@@ -76,7 +76,11 @@ public partial class ReportsViewModel : ObservableObject
                 cell is decimal money && result.Columns[c].IsMoney
                     ? money.ToString("N2")
                     : cell?.ToString() ?? "").ToList()).ToList();
+        OnPropertyChanged(nameof(HasResult));
     }
+
+    /// <summary>False until a report has run; exports need LastResult.</summary>
+    public bool HasResult => LastResult is not null;
 
     [ObservableProperty] public partial string StatusText { get; set; } = "";
     public void SetStatus(string message) => StatusText = message;

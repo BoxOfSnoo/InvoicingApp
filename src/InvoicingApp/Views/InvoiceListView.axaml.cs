@@ -1,8 +1,11 @@
 using System;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using InvoicingApp.Core;
 using InvoicingApp.Core.ViewModels;
 using InvoicingApp.Exports;
@@ -36,12 +39,15 @@ public partial class InvoiceListView : UserControl
             vm.AddImportedLines(lines);
     }
 
-    private async void OnPasteLines(object? sender, RoutedEventArgs e)
+    private async void OnPasteLines(object? sender, RoutedEventArgs e) => await PasteFromClipboardAsync();
+
+    private async System.Threading.Tasks.Task PasteFromClipboardAsync()
     {
-        if (DataContext is not InvoiceListViewModel vm || !vm.IsDraft) return;
+        if (DataContext is not InvoiceListViewModel vm) return;
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
 
         var text = owner.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
+        // The command owns the draft/empty-clipboard guards and the mapping decision.
         vm.PasteLinesCommand.Execute(text);
 
         if (vm.PendingPaste is { } preview)
@@ -53,6 +59,54 @@ public partial class InvoiceListView : UserControl
             else
                 vm.CancelPaste();
         }
+    }
+
+    private async void OnInvoiceViewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.V) return;
+        // Ctrl on Windows/Linux, Cmd (Meta) on macOS; any other modifier disqualifies.
+        var pasteModifiers = e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta);
+        if (pasteModifiers == 0 || e.KeyModifiers != pasteModifiers) return;
+        // Text fields keep their native paste. (Avalonia 12 has no TextBoxBase; TextBox is the base.)
+        if (e.Source is TextBox) return;
+        await PasteFromClipboardAsync();
+        e.Handled = true;
+    }
+
+    private void OnAddAreaEntered(object? sender, PointerEventArgs e) => SetAddSectionsVisible(true);
+
+    private void OnAddAreaExited(object? sender, PointerEventArgs e)
+    {
+        if (!AddSections.IsKeyboardFocusWithin)
+            SetAddSectionsVisible(false);
+    }
+
+    private void OnAddAreaGotFocus(object? sender, FocusChangedEventArgs e) => SetAddSectionsVisible(true);
+
+    private void OnAddAreaLostFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (!ContainsVisual(e.NewFocusedElement as Visual))
+            SetAddSectionsVisible(false);
+    }
+
+    private void OnAddHintPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is InvoiceListViewModel vm)
+            vm.AddLineCommand.Execute(null);
+    }
+
+    private void SetAddSectionsVisible(bool visible)
+    {
+        AddHint.IsVisible = !visible;
+        AddSections.IsVisible = visible;
+    }
+
+    private bool ContainsVisual(Visual? element)
+    {
+        for (var v = element; v is not null; v = v.GetVisualParent())
+            if (ReferenceEquals(v, AddArea))
+                return true;
+        return false;
     }
 
     private async void OnPullSolidtime(object? sender, RoutedEventArgs e)

@@ -4,10 +4,24 @@
              xmlns:core="clr-namespace:InvoicingApp.Core;assembly=InvoicingApp.Core"
              xmlns:local="clr-namespace:InvoicingApp"
              x:Class="InvoicingApp.Views.InvoiceListView"
-             x:DataType="vm:InvoiceListViewModel">
+             x:DataType="vm:InvoiceListViewModel"
+             Focusable="True"
+             KeyDown="OnInvoiceViewKeyDown">
   <UserControl.Resources>
     <local:DecimalConverter x:Key="DecimalConverter" />
     <local:DateOnlyConverter x:Key="DateOnlyConverter" />
+    <local:GeometryStringConverter x:Key="GeometryString" />
+    <local:EnabledColorConverter x:Key="EnabledColor" />
+    <x:String x:Key="IconPlus">M12 5v14M5 12h14</x:String>
+    <x:String x:Key="IconNote">M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z</x:String>
+    <x:String x:Key="IconSigma">M18 7V4H6l6 8-6 8h12v-3</x:String>
+    <x:String x:Key="IconSave">M12 3v12M7 10l5 5 5-5M5 20h14</x:String>
+    <x:String x:Key="IconLock">M5 11h14v9H5zM8 11V7a4 4 0 0 1 8 0v4</x:String>
+    <x:String x:Key="IconCheck">M4 12l5 5L20 6</x:String>
+    <x:String x:Key="IconUndo">M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3</x:String>
+    <x:String x:Key="IconTrash">M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6</x:String>
+    <x:String x:Key="IconDoc">M6 2h8l4 4v16H6zM14 2v4h4M12 11v6M9 14l3 3 3-3</x:String>
+    <x:String x:Key="IconGrid">M4 4h16v16H4zM4 10h16M4 16h16M10 4v16</x:String>
   </UserControl.Resources>
   <Grid ColumnDefinitions="240,*">
     <DockPanel Grid.Column="0" Margin="8">
@@ -29,10 +43,76 @@
       </ListBox>
     </DockPanel>
 
-    <ScrollViewer Grid.Column="1" Margin="8">
+    <DockPanel Grid.Column="1" Margin="8">
+      <!-- Toolbar anchored to the bottom edge; icons dim to gray while disabled. -->
+      <StackPanel DockPanel.Dock="Bottom" Spacing="6">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Command="{Binding SaveCommand}" IsEnabled="{Binding IsDraft}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding IsDraft, Converter={StaticResource EnabledColor}, ConverterParameter=#1976D2}"
+                    Data="{Binding Source={StaticResource IconSave}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Save" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding FinalizeInvoiceCommand}" IsEnabled="{Binding IsSavedDraft}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding IsSavedDraft, Converter={StaticResource EnabledColor}, ConverterParameter=#00838F}"
+                    Data="{Binding Source={StaticResource IconLock}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Finalize" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding MarkPaidCommand}" IsEnabled="{Binding IsSaved}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding IsSaved, Converter={StaticResource EnabledColor}, ConverterParameter=#2E7D32}"
+                    Data="{Binding Source={StaticResource IconCheck}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Mark paid" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding ReopenInvoiceCommand}" IsVisible="{Binding CanReopen}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding CanReopen, Converter={StaticResource EnabledColor}, ConverterParameter=#EF6C00}"
+                    Data="{Binding Source={StaticResource IconUndo}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Reopen" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding DeleteCommand}" IsEnabled="{Binding IsSavedDraft}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding IsSavedDraft, Converter={StaticResource EnabledColor}, ConverterParameter=#D32F2F}"
+                    Data="{Binding Source={StaticResource IconTrash}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Delete" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Click="OnExportPdf" IsEnabled="{Binding IsSaved}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding IsSaved, Converter={StaticResource EnabledColor}, ConverterParameter=#6A1B9A}"
+                    Data="{Binding Source={StaticResource IconDoc}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="PDF" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Click="OnExportExcel" IsEnabled="{Binding IsSaved}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding IsSaved, Converter={StaticResource EnabledColor}, ConverterParameter=#217346}"
+                    Data="{Binding Source={StaticResource IconGrid}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Excel" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </StackPanel>
+
+      <ScrollViewer>
       <StackPanel Spacing="8">
-        <TextBlock Text="{Binding BusinessName}" FontSize="14" />
-        <TextBlock Text="{Binding StatusText}" FontWeight="Bold" />
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding BusinessName}" FontSize="20" FontWeight="Bold" Foreground="#1976D2" />
+          <TextBlock Text="{Binding StatusText}" FontWeight="Bold" Foreground="#1976D2" />
+        </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsDraft}">
           <StackPanel Spacing="4" MinWidth="350">
@@ -52,12 +132,18 @@
         </StackPanel>
 
         <StackPanel Spacing="4" IsEnabled="{Binding IsDraft}">
-        <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsDraft}">
+        <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="Lines" FontWeight="Bold" VerticalAlignment="Center" />
-          <Button Content="Import Spreadsheet" Click="OnImportSpreadsheet" />
-          <Button Content="Paste Lines" Click="OnPasteLines" />
-          <Button Content="Pull from solidtime" Click="OnPullSolidtime" />
-        </StackPanel>
+          <DropDownButton Grid.Column="1" Content="Import" ToolTip.Tip="Import lines">
+            <DropDownButton.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="Import Spreadsheet" Click="OnImportSpreadsheet" />
+                <MenuItem Header="Paste Lines" Click="OnPasteLines" />
+                <MenuItem Header="Pull from solidtime" Click="OnPullSolidtime" />
+              </MenuFlyout>
+            </DropDownButton.Flyout>
+          </DropDownButton>
+        </Grid>
           <Grid ColumnDefinitions="12,28,130,70,*,80,100,90,Auto" Margin="0,8,0,2">
             <TextBlock Grid.Column="2" Text="Date" FontSize="11" Foreground="Gray" />
             <TextBlock Grid.Column="3" Text="Ref" FontSize="11" Foreground="Gray" />
@@ -70,14 +156,14 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="core:InvoiceLine">
                   <Grid Margin="0,2,0,0">
-                    <Border Background="#14808080" IsVisible="{Binding IsShaded}" CornerRadius="3" />
+                    <Border Background="#1F1976D2" IsVisible="{Binding IsShaded}" CornerRadius="3" />
                     <Grid ColumnDefinitions="Auto,28,130,70,*,80,100,90,Auto">
                     <Border Grid.Column="0" Width="{Binding IndentWidth}" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                      <Button Content="→" FontSize="10" Padding="6,0" IsVisible="{Binding !CanPromote}"
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                      <Button Content="›" FontSize="28" Padding="6,0" IsVisible="{Binding !CanPromote}"
                               Command="{Binding $parent[ItemsControl].DataContext.DemoteLineCommand}"
                               CommandParameter="{Binding}" />
-                      <Button Content="←" FontSize="10" Padding="6,0" Margin="2,0,0,0" IsVisible="{Binding CanPromote}"
+                      <Button Content="‹" FontSize="28" Padding="6,0" Margin="2,0,0,0" IsVisible="{Binding CanPromote}"
                               Command="{Binding $parent[ItemsControl].DataContext.PromoteLineCommand}"
                               CommandParameter="{Binding}" />
                     </StackPanel>
@@ -97,7 +183,7 @@
                     <TextBlock Grid.Column="7" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSubtotal}"
                                FontWeight="Bold" TextDecorations="Overline"
                                Text="{Binding DisplayTotal, StringFormat='{}{0:N2}'}" />
-                    <Button Grid.Column="8" Content="✕" Margin="4,0"
+                    <Button Grid.Column="8" Content="×" FontWeight="Bold" Margin="4,0"
                             Command="{Binding $parent[ItemsControl].DataContext.RemoveLineCommand}"
                             CommandParameter="{Binding}" />
                   </Grid>
@@ -105,11 +191,43 @@
                </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Add Line" Command="{Binding AddLineCommand}" />
-            <Button Content="Add Note" Command="{Binding AddNoteCommand}" />
-            <Button Content="Add Subtotal" Command="{Binding AddSubtotalCommand}" />
-          </StackPanel>
+          <!-- Add area: dotted hint by default, three icon actions on hover/focus. -->
+          <Grid x:Name="AddArea" Background="Transparent" MinHeight="36"
+                PointerEntered="OnAddAreaEntered" PointerExited="OnAddAreaExited"
+                GotFocus="OnAddAreaGotFocus" LostFocus="OnAddAreaLostFocus">
+            <Border x:Name="AddHint" Background="#14808080" CornerRadius="6" MinHeight="36"
+                    Cursor="Hand" ToolTip.Tip="Add line" PointerPressed="OnAddHintPressed">
+              <Grid>
+                <Rectangle Stroke="#66808080" StrokeThickness="1" StrokeDashArray="4,3"
+                           RadiusX="6" RadiusY="6" Margin="1" IsHitTestVisible="False" />
+                <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8"
+                      StrokeLineCap="Round" StrokeJoin="Round" Stroke="#99808080"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Data="{Binding Source={StaticResource IconPlus}, Converter={StaticResource GeometryString}}" />
+              </Grid>
+            </Border>
+            <StackPanel x:Name="AddSections" Orientation="Horizontal" Spacing="6" IsVisible="False"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Button Command="{Binding AddLineCommand}" ToolTip.Tip="Add line">
+                <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8"
+                      StrokeLineCap="Round" StrokeJoin="Round"
+                      Stroke="{Binding $parent[Button].Foreground, FallbackValue=Gray}"
+                      Data="{Binding Source={StaticResource IconPlus}, Converter={StaticResource GeometryString}}" />
+              </Button>
+              <Button Command="{Binding AddNoteCommand}" ToolTip.Tip="Add note">
+                <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8"
+                      StrokeLineCap="Round" StrokeJoin="Round"
+                      Stroke="{Binding $parent[Button].Foreground, FallbackValue=Gray}"
+                      Data="{Binding Source={StaticResource IconNote}, Converter={StaticResource GeometryString}}" />
+              </Button>
+              <Button Command="{Binding AddSubtotalCommand}" ToolTip.Tip="Add subtotal">
+                <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8"
+                      StrokeLineCap="Round" StrokeJoin="Round"
+                      Stroke="{Binding $parent[Button].Foreground, FallbackValue=Gray}"
+                      Data="{Binding Source={StaticResource IconSigma}, Converter={StaticResource GeometryString}}" />
+              </Button>
+            </StackPanel>
+          </Grid>
         </StackPanel>
 
         <Border BorderBrush="Gray" BorderThickness="0,1,0,0" Padding="0,8,0,0" Width="260" HorizontalAlignment="Left">
@@ -139,18 +257,8 @@
           <TextBlock Text="Notes" />
           <TextBox Text="{Binding Notes}" />
         </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDraft}" />
-          <Button Content="Finalize" Command="{Binding FinalizeInvoiceCommand}" IsEnabled="{Binding IsDraft}" />
-          <Button Content="Mark Paid" Command="{Binding MarkPaidCommand}" />
-          <Button Content="Reopen" Command="{Binding ReopenInvoiceCommand}" IsVisible="{Binding CanReopen}" />
-          <Button Content="Delete" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsDraft}" />
-          <Button Content="Export PDF" Click="OnExportPdf" />
-          <Button Content="Export Excel" Click="OnExportExcel" />
-        </StackPanel>
-        <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
       </StackPanel>
-    </ScrollViewer>
+      </ScrollViewer>
+    </DockPanel>
   </Grid>
 </UserControl>

@@ -119,7 +119,11 @@ public partial class CustomerListViewModel : ObservableObject
         }
 
         _loadingCustomer = false;
+        OnPropertyChanged(nameof(IsSaved));
     }
+
+    /// <summary>False while the form holds an unsaved new customer; delete needs a persisted row.</summary>
+    public bool IsSaved => SelectedCustomer is not null;
 
     partial void OnProvinceChanged(string value)
     {

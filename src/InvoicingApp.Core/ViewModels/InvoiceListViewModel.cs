@@ -37,6 +37,13 @@ public partial class InvoiceListViewModel : ObservableObject
 
     public bool CanReopen => SelectedInvoice is { Status: InvoiceStatus.Finalized };
 
+    /// <summary>False while the editor holds an unsaved new draft; export, delete,
+    /// finalize and mark-paid all need a persisted invoice.</summary>
+    public bool IsSaved => SelectedInvoice is not null;
+
+    /// <summary>Only a persisted draft can be finalized or deleted.</summary>
+    public bool IsSavedDraft => SelectedInvoice is { Status: InvoiceStatus.Draft };
+
     public string StatusText => SelectedInvoice switch
     {
         null => "New draft",
@@ -125,6 +132,8 @@ public partial class InvoiceListViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(IsDraft));
+        OnPropertyChanged(nameof(IsSaved));
+        OnPropertyChanged(nameof(IsSavedDraft));
         OnPropertyChanged(nameof(CanReopen));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(BusinessName));
