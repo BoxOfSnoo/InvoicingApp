@@ -242,7 +242,7 @@ public class SolidtimePickerViewModelTests
     }
 
     [Fact]
-    public void BuildSelectedLines_MixedProjects_LeavesDescriptionBlank()
+    public void BuildSelectedLines_MixedProjects_SplitsIntoOneSummaryPerProject()
     {
         var connector = new FakeSolidtimeConnector();
         connector.ScriptResult =
@@ -255,9 +255,9 @@ public class SolidtimePickerViewModelTests
         vm.Entries[1].IsSelected = true;
 
         var lines = vm.BuildSelectedLines();
-        var summary = lines[0];
-        Assert.Equal("", summary.Description);
-        Assert.Equal(5m, summary.DisplayQuantity);
-        Assert.Equal(60m, summary.DisplayUnitPrice);
+        Assert.Equal(new[] { "Website", "Mobile app" }, lines.Where(l => l.Level == 0).Select(l => l.Description));
+        Assert.Equal(2m, lines[0].DisplayQuantity);
+        Assert.Equal(3m, lines[2].DisplayQuantity);
+        Assert.Equal(60m, lines[0].DisplayUnitPrice);
     }
 }

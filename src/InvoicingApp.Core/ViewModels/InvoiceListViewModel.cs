@@ -300,6 +300,81 @@ public partial class InvoiceListViewModel : ObservableObject
         RecomputeTotals();
     }
 
+    /// <summary>Drag hover: shows the drop indicator for <paramref name="dragged"/> at insertion point
+    /// <paramref name="index"/> (0..Count, Count = past the last line). Clears every row first; flags nothing
+    /// while the drop would land inside the dragged line's own group — a no-op drop shows no target.</summary>
+    public void PreviewDrop(InvoiceLine dragged, int index)
+    {
+        ClearDropIndicators();
+        if (!IsDraft || Lines.Count == 0) return;
+        index = Math.Clamp(index, 0, Lines.Count);
+        var (start, end, eff) = GroupSpan(dragged);
+        if (start < 0 || (index >= start && index <= end + 1)) return;
+        var level = DropLevel(index, eff);
+        var flagged = index < Lines.Count ? Lines[index] : Lines[^1];
+        if (index < Lines.Count) flagged.IsDropBefore = true; else flagged.IsDropAfter = true;
+        flagged.DropPreviewIndent = InvoiceLine.IndentFor(level);
+    }
+
+    /// <summary>Drag ended without a drop: clears every row's drop indicator.</summary>
+    public void CancelDrop() => ClearDropIndicators();
+
+    private void ClearDropIndicators()
+    {
+        foreach (var line in Lines)
+        {
+            line.IsDropBefore = false;
+            line.IsDropAfter = false;
+        }
+    }
+
+    /// <summary>Moves <paramref name="line"/> — with its children, when it is a summary — to insertion
+    /// point <paramref name="index"/> at the level the preview showed, then recomputes summaries and totals.
+    /// No-op outside drafts, and for drops into the line's own group or its current position.</summary>
+    public void MoveLine(InvoiceLine line, int index)
+    {
+        ClearDropIndicators();
+        if (!IsDraft || Lines.Count == 0) return;
+        var (start, end, eff) = GroupSpan(line);
+        if (start < 0) return;
+        index = Math.Clamp(index, 0, Lines.Count);
+        if (index >= start && index <= end + 1) return;
+
+        var level = DropLevel(index, eff);
+
+        var block = new List<InvoiceLine>(end - start + 1);
+        for (var i = start; i <= end; i++) block.Add(Lines[i]);
+        for (var i = end; i >= start; i--) Lines.RemoveAt(i);
+        // Insertion points above the block keep their index; below it, the removed block shifts the target.
+        var insert = index > end ? index - block.Count : index;
+        for (var i = 0; i < block.Count; i++)
+            block[i].Level = eff[start + i] + (level - eff[start]); // children keep their relative depth
+        for (var i = 0; i < block.Count; i++) Lines.Insert(insert + i, block[i]);
+        RecomputeTotals();
+    }
+
+    /// <summary>The dragged line plus its contiguous deeper children: index span and the list's normalized levels.</summary>
+    private (int Start, int End, int[] Eff) GroupSpan(InvoiceLine line)
+    {
+        var eff = InvoiceLineHierarchy.EffectiveLevels(Lines);
+        var start = Lines.IndexOf(line);
+        var end = start;
+        if (start >= 0)
+            while (end + 1 < Lines.Count && eff[end + 1] > eff[start]) end++;
+        return (start, end, eff);
+    }
+
+    /// <summary>Level a line dropped at insertion point <paramref name="index"/> lands at: the level of the
+    /// line below it, or the last line's level at the end of the list. Never a child of a note or subtotal —
+    /// only normal lines own children (same rule as demote).</summary>
+    private int DropLevel(int index, int[] eff)
+    {
+        var level = index < Lines.Count ? eff[index] : eff[Lines.Count - 1];
+        if (index > 0 && Lines[index - 1].Kind != LineKind.Normal && level > eff[index - 1])
+            level = eff[index - 1];
+        return level;
+    }
+
     [RelayCommand]
     private void RemoveLine(InvoiceLine line)
     {
@@ -477,9 +552,10 @@ public partial class InvoiceListViewModel : ObservableObject
     {
         if (SelectedInvoice is not { } invoice) return null;
         if (_customerRepository.Get(invoice.CustomerId) is not { } customer) return null;
+        var taxes = _taxRepository.GetAll();
         return new InvoiceDocumentData(
             _profileRepository.Get(), customer, invoice,
-            InvoiceTotalsCalculator.Calculate(invoice, customer, _taxRepository.GetAll()));
+            InvoiceTotalsCalculator.Calculate(invoice, customer, taxes), taxes);
     }
 
     private void ReloadAndReselect(int id)

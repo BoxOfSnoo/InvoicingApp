@@ -67,6 +67,42 @@ public class InvoiceTotalsCalculatorTests
     }
 
     [Fact]
+    public void NestedSubtotal_ShowsGroupRunningTotal()
+    {
+        // Dragged inside a group, the subtotal shows that group's lines so far (qty × the group's rate),
+        // not the invoice-wide running total, and never joins the summary's quantity roll-up.
+        var summary = new InvoiceLine { Description = "s", UnitPrice = 10m };
+        var child1 = new InvoiceLine { Quantity = 2m, Level = 1 };
+        var subtotalLine = new InvoiceLine { Kind = LineKind.Subtotal, Level = 1 };
+        var child2 = new InvoiceLine { Quantity = 3m, Level = 1 };
+        var plain = Line(1, 7);
+        var lines = new[] { summary, child1, subtotalLine, child2, plain };
+
+        var computed = InvoiceLineHierarchy.Compute(lines);
+
+        Assert.Equal(20m, computed[2].Total);      // 2 × the group's rate 10
+        Assert.Equal(5m, computed[0].Quantity);    // subtotal line stays out of the roll-up
+        Assert.Equal(50m, computed[0].Total);
+    }
+
+    [Fact]
+    public void NestedSubtotal_SecondGroupStartsFresh()
+    {
+        // Each group keeps its own running total: a subtotal in the second group must not
+        // see the first group's children.
+        var groupA = new InvoiceLine { Description = "a", UnitPrice = 10m };
+        var childA = new InvoiceLine { Quantity = 2m, Level = 1 };
+        var groupB = new InvoiceLine { Description = "b", UnitPrice = 4m };
+        var childB = new InvoiceLine { Quantity = 3m, Level = 1 };
+        var subtotalLine = new InvoiceLine { Kind = LineKind.Subtotal, Level = 1 };
+        var lines = new[] { groupA, childA, groupB, childB, subtotalLine };
+
+        var computed = InvoiceLineHierarchy.Compute(lines);
+
+        Assert.Equal(12m, computed[4].Total);      // 3 × the second group's rate 4
+    }
+
+    [Fact]
     public void NoTaxes_ValidZeroTaxTotals()
     {
         var totals = InvoiceTotalsCalculator.Calculate([Line(1, 100)], []);

@@ -22,6 +22,10 @@ public sealed class TaxDefinition
     public decimal Rate { get; set; }
     public string Registration { get; set; } = "";
     public string Provinces { get; set; } = "";
+    /// <summary>Label on the footer registration line, e.g. "GST/HST"; blank = the tax name.</summary>
+    public string RegistrationLabel { get; set; } = "";
+    /// <summary>Print this registration number on every invoice, even when the tax is not applied to it.</summary>
+    public bool AlwaysShowOnInvoice { get; set; }
 }
 
 /// <summary>One tax applied to an invoice. On finalized invoices this is the snapshot taken at finalization;
@@ -124,7 +128,10 @@ public partial class InvoiceLine : ObservableObject
         }
     }
     /// <summary>Leading indent for the editor row, by outline level.</summary>
-    public double IndentWidth => 12 + Level * 16;
+    public double IndentWidth => IndentFor(Level);
+
+    /// <summary>Left indent of an editor row or drop indicator at <paramref name="level"/>.</summary>
+    public static double IndentFor(int level) => 12 + level * 16;
 
     /// <summary>Level-0 lines are already top-level: no promote (←) button.</summary>
     public bool CanPromote => Level > 0;
@@ -139,6 +146,12 @@ public partial class InvoiceLine : ObservableObject
     [ObservableProperty] public partial bool IsSubtotal { get; set; }
     /// <summary>Editor flag: the row-total column is shown for top-level normal lines only — notes and detail lines carry no amount of their own.</summary>
     [ObservableProperty] public partial bool IsTotalVisible { get; set; }
+    /// <summary>Editor flag: the drop indicator is shown at this row's top edge during a line drag.</summary>
+    [ObservableProperty] public partial bool IsDropBefore { get; set; }
+    /// <summary>Editor flag: the drop indicator is shown at this row's bottom edge (drop past the last line).</summary>
+    [ObservableProperty] public partial bool IsDropAfter { get; set; }
+    /// <summary>Editor value: left indent of the drop indicator, previewing the level a dragged line would land at.</summary>
+    [ObservableProperty] public partial double DropPreviewIndent { get; set; }
 
     partial void OnLevelChanged(int value)
     {

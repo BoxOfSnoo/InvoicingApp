@@ -119,6 +119,45 @@ public class SolidtimeApiConnectorTests
     }
 
     [Fact]
+    public void RunScript_ReadsAllProjectPages()
+    {
+        // Laravel paginates the project list; a project on page 2 must still name and rate its entries.
+        var handler = new FakeHttpHandler(request =>
+        {
+            if (!request.RequestUri!.AbsolutePath.EndsWith("/projects"))
+                return FakeHttpHandler.Json(HttpStatusCode.OK,
+                    $$"""{"data":[{{EntryJson("e1", 780, "p1")}},{{EntryJson("e2", 3720, "p2")}}]}""");
+            return request.RequestUri!.Query switch
+            {
+                "?page=1" => FakeHttpHandler.Json(HttpStatusCode.OK,
+                    """{"data":[{"id":"p1","name":"Website","billable_rate":8500}]}"""),
+                "?page=2" => FakeHttpHandler.Json(HttpStatusCode.OK,
+                    """{"data":[{"id":"p2","name":"Mobile","billable_rate":10000}]}"""),
+                _ => FakeHttpHandler.Json(HttpStatusCode.OK, """{"data":[]}"""),
+            };
+        });
+        var entries = new SolidtimeApiConnector(handler).RunScript(ApiSettings);
+
+        var mobile = entries.Single(e => e.Description == "Feature e2");
+        Assert.Equal("Mobile", mobile.Project);
+        Assert.Equal(100m, mobile.BillableRate);
+    }
+
+    [Fact]
+    public void RunScript_UnpagedProjects_Terminates()
+    {
+        // A server that ignores ?page returns the same list on every request; the loop must stop.
+        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/projects")
+            ? Projects()
+            : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
+
+        var entries = new SolidtimeApiConnector(handler).RunScript(ApiSettings);
+
+        Assert.Single(entries);
+        Assert.Equal(2, handler.Requests.Count(r => r.RequestUri!.AbsolutePath.EndsWith("/projects")));
+    }
+
+    [Fact]
     public void RunScript_AppliesCustomerRoundingOptions()
     {
         // A customer set to "no rounding" gets exact tracked time.
@@ -197,9 +236,11 @@ public class SolidtimeApiConnectorTests
 
         Assert.Equal("fresh-access", refreshed!.OAuthAccessToken);
         Assert.Equal("fresh-refresh", refreshed.OAuthRefreshToken);
-        // The API call carried the refreshed token, not the stored expired one.
-        Assert.Equal("Bearer fresh-access", handler.Requests.Single(r => r.Headers.Authorization != null && r.RequestUri!.AbsolutePath.EndsWith("/projects"))
-            .Headers.Authorization!.ToString());
+        // Every projects call (page walk included) carried the refreshed token, not the stored expired one.
+        var projectsRequests = handler.Requests
+            .Where(r => r.Headers.Authorization != null && r.RequestUri!.AbsolutePath.EndsWith("/projects")).ToList();
+        Assert.NotEmpty(projectsRequests);
+        Assert.All(projectsRequests, r => Assert.Equal("Bearer fresh-access", r.Headers.Authorization!.ToString()));
     }
 
     [Fact]
@@ -220,7 +261,7 @@ public class SolidtimeApiConnectorTests
         });
 
         Assert.NotEmpty(new SolidtimeApiConnector(handler).RunScript(settings));
-        Assert.Equal(2, projectsCalls); // original + one retry
+        Assert.Equal(3, projectsCalls); // original 401 + refreshed retry + one more page probe
     }
 
     [Fact]

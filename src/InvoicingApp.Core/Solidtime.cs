@@ -118,46 +118,44 @@ public static class SolidtimeUrls
     }
 }
 
-/// <summary>Projection of selected entries into a summary line plus one child line per entry; the children roll into the summary.</summary>
+/// <summary>Projection of selected entries into one summary line per project, each with one child line per entry; the children roll into their project's summary.</summary>
 public static class SolidtimeProjection
 {
-    /// <summary>Summary line (qty = total hours, price = blended rate) with one child line per entry.
-    /// The blended rate is the effective entry amount divided by total hours, so qty × rate equals
-    /// the exact sum of the entries. Entry rate falls back to the customer rate. All entries share one
-    /// project name, else the summary is left for the user to title.</summary>
+    /// <summary>One summary line per project (qty = that project's hours, price = its own blended
+    /// rate) with one child line per entry. Each project's blended rate is its entries' effective
+    /// amount divided by its hours, so qty × rate equals the exact sum of that project's entries.
+    /// Entry rate falls back to the customer rate.</summary>
     public static IReadOnlyList<InvoiceLine> ToLines(IReadOnlyList<SolidtimeEntry> entries, decimal customerRate)
     {
-        var hours = entries.Sum(e => e.Hours);
-        var blended = hours == 0 ? 0 : entries.Sum(e => e.Hours * (e.BillableRate ?? customerRate)) / hours;
-        var lines = new List<InvoiceLine>
+        var lines = new List<InvoiceLine>();
+        // GroupBy keeps first-seen order, so the script's ORDER BY p.name carries through.
+        foreach (var group in entries.GroupBy(e => e.Project))
         {
-            new()
+            var hours = group.Sum(e => e.Hours);
+            var blended = hours == 0 ? 0 : group.Sum(e => e.Hours * (e.BillableRate ?? customerRate)) / hours;
+            lines.Add(new() { Description = group.Key, UnitPrice = blended });
+            foreach (var entry in group)
             {
-                Description = entries.Select(e => e.Project).Distinct().Count() == 1 ? entries[0].Project : "",
-                UnitPrice = blended,
-            },
-        };
-        foreach (var entry in entries)
-        {
-            var line = new InvoiceLine
-            {
-                Quantity = entry.Hours,
-                UnitPrice = entry.BillableRate ?? customerRate,
-                Level = 1,
-            };
-            // TaskDate is a "Mon DD" string without a year; the entry's year is unknown
-            // to the extraction script, so the current year is assumed.
-            if (DateOnly.TryParse($"{entry.TaskDate} {DateTime.Today.Year}", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-            {
-                line.Date = date;
-                line.Description = $"{entry.Description} ({entry.TimeSpent})";
+                var line = new InvoiceLine
+                {
+                    Quantity = entry.Hours,
+                    UnitPrice = entry.BillableRate ?? customerRate,
+                    Level = 1,
+                };
+                // TaskDate is a "Mon DD" string without a year; the entry's year is unknown
+                // to the extraction script, so the current year is assumed.
+                if (DateOnly.TryParse($"{entry.TaskDate} {DateTime.Today.Year}", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                {
+                    line.Date = date;
+                    line.Description = $"{entry.Description} ({entry.TimeSpent})";
+                }
+                else
+                {
+                    // Unrecognized date strings keep the old single-text form.
+                    line.Description = Detail(entry);
+                }
+                lines.Add(line);
             }
-            else
-            {
-                // Unrecognized date strings keep the old single-text form.
-                line.Description = Detail(entry);
-            }
-            lines.Add(line);
         }
         InvoiceLineHierarchy.Apply(lines);
         return lines;

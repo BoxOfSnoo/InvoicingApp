@@ -713,4 +713,159 @@ public class InvoiceListViewModelTests
 
         Assert.Equal(DateTime.Today, vm.InvoiceDate);
     }
+
+    [Fact]
+    public void PreviewDrop_DirectlyBelowSummary_IndentsToChildDepth()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null); // summary: level 0
+        vm.AddLineCommand.Execute(null);
+        vm.DemoteLineCommand.Execute(vm.Lines[1]); // child under the summary
+        vm.AddLineCommand.Execute(null); // the dragged line
+
+        vm.PreviewDrop(vm.Lines[2], 1); // hovered directly below the summary
+
+        Assert.True(vm.Lines[1].IsDropBefore);
+        Assert.Equal(InvoiceLine.IndentFor(1), vm.Lines[1].DropPreviewIndent);
+        Assert.False(vm.Lines[0].IsDropBefore || vm.Lines[0].IsDropAfter);
+    }
+
+    [Fact]
+    public void PreviewDrop_InsideOwnGroup_ShowsNoTarget()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        var child = vm.Lines[1];
+        vm.DemoteLineCommand.Execute(child);
+        var summary = vm.Lines[0];
+
+        vm.PreviewDrop(summary, 1); // hover between the summary and its own child
+
+        Assert.False(vm.Lines[0].IsDropBefore || vm.Lines[0].IsDropAfter);
+        Assert.False(vm.Lines[1].IsDropBefore || vm.Lines[1].IsDropAfter);
+        Assert.False(child.IsDropBefore || child.IsDropAfter);
+    }
+
+    [Fact]
+    public void MoveLine_SummaryToTop_KeepsTotals()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Quantity = 1;
+        vm.Lines[0].UnitPrice = 100;
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[1].Quantity = 1;
+        vm.Lines[1].UnitPrice = 50;
+        vm.AddLineCommand.Execute(null); // future summary, appended at the bottom
+        var summary = vm.Lines[2];
+        var totalBefore = vm.Totals!.Subtotal;
+
+        vm.MoveLine(summary, 0);
+
+        Assert.Equal(0, vm.Lines.IndexOf(summary));
+        Assert.Equal(0, summary.Level);
+        Assert.Equal(totalBefore, vm.Totals.Subtotal);
+    }
+
+    [Fact]
+    public void MoveLine_DirectlyBelowSummary_JoinsItsRollup()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null); // summary: rate 10, takes the child's quantity on demote
+        vm.Lines[0].UnitPrice = 10;
+        vm.Lines[0].Quantity = 5;
+        vm.AddLineCommand.Execute(null);
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+        vm.AddLineCommand.Execute(null); // free main line, quantity 1 at customer rate
+        vm.Lines[2].Quantity = 1;
+        var loose = vm.Lines[2];
+
+        vm.MoveLine(loose, 1); // directly below the summary, before its child
+
+        Assert.Equal([vm.Lines[0], loose, vm.Lines[2]], vm.Lines);
+        Assert.Equal(1, loose.Level);
+        Assert.True(vm.Lines[0].IsSummary);
+        // Summary rolls up both children: (5 + 1) x rate 10.
+        Assert.Equal(60m, vm.Lines[0].ComputedTotal);
+    }
+
+    [Fact]
+    public void MoveLine_BetweenSiblings_StaysSibling()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+        vm.DemoteLineCommand.Execute(vm.Lines[2]);
+        var totalBefore = vm.Totals!.Subtotal;
+
+        vm.MoveLine(vm.Lines[2], 1); // below the summary, before the first child
+
+        Assert.Equal(1, vm.Lines[2].Level);
+        Assert.Equal(totalBefore, vm.Totals.Subtotal);
+    }
+
+    [Fact]
+    public void MoveLine_AtTop_BecomesTopLevel()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+        var child = vm.Lines[1];
+
+        vm.MoveLine(child, 0);
+
+        Assert.Equal(0, vm.Lines.IndexOf(child));
+        Assert.Equal(0, child.Level);
+    }
+
+    [Fact]
+    public void MoveLine_SummaryGroup_MovesIntactWithTotalPreserved()
+    {
+        var (vm, _, customers, _, _) = Create();
+        vm.SelectedCustomer = AddCustomer(customers);
+        vm.AddLineCommand.Execute(null); // summary: rate 10
+        vm.Lines[0].UnitPrice = 10;
+        vm.Lines[0].Quantity = 5;
+        vm.AddLineCommand.Execute(null);
+        vm.DemoteLineCommand.Execute(vm.Lines[1]); // child: quantity transferred, 5 x 10
+        vm.AddLineCommand.Execute(null); // main line after the group
+        var summary = vm.Lines[0];
+        var child = vm.Lines[1];
+        var totalBefore = vm.Totals!.Subtotal;
+        var computedBefore = summary.ComputedTotal;
+
+        vm.MoveLine(summary, vm.Lines.Count); // drop past the last line
+
+        Assert.Equal([vm.Lines[0], summary, child], vm.Lines);
+        Assert.True(summary.IsSummary);
+        Assert.Equal(1, child.Level);
+        Assert.Equal(computedBefore, summary.ComputedTotal);
+        Assert.Equal(totalBefore, vm.Totals.Subtotal);
+    }
+
+    [Fact]
+    public void MoveLine_FinalizedInvoice_NoOp()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Lines.Add(new InvoiceLine { Quantity = 1, UnitPrice = 10m });
+        invoice.Lines.Add(new InvoiceLine { Quantity = 2, UnitPrice = 10m });
+        invoice.Status = InvoiceStatus.Finalized;
+        vm.SelectedInvoice = invoice;
+        var orderBefore = vm.Lines.ToList();
+
+        vm.MoveLine(vm.Lines[1], 0);
+
+        Assert.Equal(orderBefore, vm.Lines);
+    }
 }

@@ -107,6 +107,66 @@ public partial class InvoiceListView : UserControl
         AddSections.IsVisible = visible;
     }
 
+    // --- Line reorder drag (pointer-captured on the gripper; the VM owns the level rule). ---
+    private InvoiceLine? _dragLine;
+    private bool _dragActive;
+    private double _dragStartY;
+    private int _dropIndex = -1;
+
+    private void OnGripPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not InvoiceListViewModel vm || !vm.IsDraft) return;
+        if (sender is not Control { DataContext: InvoiceLine line } grip) return;
+        if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
+        _dragLine = line;
+        _dragActive = false;
+        _dragStartY = e.GetPosition(this).Y;
+        _dropIndex = -1;
+        e.Pointer.Capture(grip);
+        e.Handled = true;
+    }
+
+    private void OnGripMoved(object? sender, PointerEventArgs e)
+    {
+        if (_dragLine is null || DataContext is not InvoiceListViewModel vm) return;
+        if (!_dragActive)
+        {
+            // Small threshold so a click on the gripper never counts as a drag.
+            if (Math.Abs(e.GetPosition(this).Y - _dragStartY) < 4) return;
+            _dragActive = true;
+        }
+        if (LinesList.ItemsPanelRoot is not { } panel) return;
+        // Insertion index: first row whose vertical midpoint the pointer has passed.
+        var y = e.GetPosition(panel).Y;
+        var index = 0;
+        foreach (var child in panel.Children)
+        {
+            if (y <= child.Bounds.Y + child.Bounds.Height / 2) break;
+            index++;
+        }
+        _dropIndex = index;
+        vm.PreviewDrop(_dragLine, index);
+    }
+
+    private void OnGripReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (DataContext is not InvoiceListViewModel vm) { ResetDrag(); return; }
+        if (_dragActive && _dragLine is not null && _dropIndex >= 0)
+            vm.MoveLine(_dragLine, _dropIndex);
+        vm.CancelDrop();
+        ResetDrag();
+    }
+
+    private void OnGripCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        // Capture stolen mid-drag: cancel the preview rather than commit a stale index.
+        if (_dragLine is not null && _dragActive && DataContext is InvoiceListViewModel vm)
+            vm.CancelDrop();
+        ResetDrag();
+    }
+
+    private void ResetDrag() => (_dragLine, _dragActive, _dropIndex) = (null, false, -1);
+
     private bool ContainsVisual(Visual? element)
     {
         for (var v = element; v is not null; v = v.GetVisualParent())

@@ -37,4 +37,28 @@ public class SolidtimeRoundingTests
         Assert.Null(lines[2].Date);
         Assert.Equal("someday – Chat (01:00)", lines[2].Description);
     }
+
+    // Multi-project selections get one summary per project, each with its own rate — not one blended summary.
+    [Fact]
+    public void Projection_MultipleProjects_SplitIntoGroups()
+    {
+        var entries = new[]
+        {
+            new SolidtimeEntry("Website", "Oct 27", 2m, "Endpoint work", "02:00", 85m),
+            new SolidtimeEntry("Website", "Oct 28", 1m, "Chat", "01:00", 85m),
+            new SolidtimeEntry("Mobile", "Oct 29", 1m, "Fix bug", "01:00", 100m),
+        };
+        var lines = SolidtimeProjection.ToLines(entries, 60m);
+
+        Assert.Equal(new[] { "Website", "Mobile" }, lines.Where(l => l.Level == 0).Select(l => l.Description));
+        Assert.Equal(85m, lines[0].UnitPrice);
+        Assert.Equal(100m, lines[3].UnitPrice);
+        // Each summary rolls up only its own children: 3h×85 = 255, 1h×100 = 100.
+        var computed = InvoiceLineHierarchy.Compute(lines);
+        Assert.Equal(255m, computed[0].Total);
+        Assert.Equal(100m, computed[3].Total);
+        // Children sit under their own project's summary.
+        Assert.All(lines.Skip(1).Take(2), l => Assert.Equal(1, l.Level));
+        Assert.Equal(1, lines[4].Level);
+    }
 }

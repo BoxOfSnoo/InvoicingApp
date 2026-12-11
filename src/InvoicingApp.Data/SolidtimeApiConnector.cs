@@ -33,7 +33,7 @@ public sealed class SolidtimeApiConnector : ISolidtimeConnector
         try
         {
             // One projects call validates endpoint, credentials, and organization id.
-            using var response = Send(new Session(settings), ProjectsUrl(settings));
+            using var response = Send(new Session(settings), ProjectsUrl(settings, 1));
             if (!response.IsSuccessStatusCode)
             {
                 var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
@@ -54,9 +54,20 @@ public sealed class SolidtimeApiConnector : ISolidtimeConnector
         try
         {
             var session = new Session(settings);
-            using var projectsResponse = Send(session, ProjectsUrl(settings));
-            RequireSuccess(projectsResponse, "projects");
-            var projects = ParseProjects(projectsResponse);
+            // Laravel paginates the project list; projects beyond page 1 would lose their
+            // name and rate and their entries would be silently dropped. Walk pages until
+            // one comes back empty (paginated server) or adds nothing new (unpaginated server).
+            var projects = new Dictionary<string, (string Name, long? BillableRateCents)>();
+            for (var page = 1; ; page++)
+            {
+                using var projectsResponse = Send(session, ProjectsUrl(settings, page));
+                RequireSuccess(projectsResponse, "projects");
+                var parsed = ParseProjects(projectsResponse);
+                var added = 0;
+                foreach (var project in parsed)
+                    if (projects.TryAdd(project.Key, project.Value)) added++;
+                if (parsed.Count == 0 || added == 0) break;
+            }
 
             var entries = new List<SolidtimeEntry>();
             for (var offset = 0; ; offset += PageSize)
@@ -176,8 +187,8 @@ public sealed class SolidtimeApiConnector : ISolidtimeConnector
         _onTokensRefreshed?.Invoke(session.Settings);
     }
 
-    private static string ProjectsUrl(SolidtimeSettings settings) =>
-        $"{SolidtimeUrls.Api(settings.ApiEndpoint)}/v1/organizations/{settings.ApiOrganizationId}/projects";
+    private static string ProjectsUrl(SolidtimeSettings settings, int page) =>
+        $"{SolidtimeUrls.Api(settings.ApiEndpoint)}/v1/organizations/{settings.ApiOrganizationId}/projects?page={page}";
 
     private static string EntriesUrl(SolidtimeSettings settings, int offset) =>
         $"{SolidtimeUrls.Api(settings.ApiEndpoint)}/v1/organizations/{settings.ApiOrganizationId}/time-entries" +
