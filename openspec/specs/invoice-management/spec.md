@@ -40,7 +40,7 @@ The system SHALL compute and display subtotal, one tax total per tax selected by
 - **THEN** the tax totals are 5.00 and 7.00, and the grand total is 112.00
 
 ### Requirement: Finalization assigns an immutable invoice number
-The system SHALL assign an invoice number at finalization: `Invoice` plus the draft's stored number left-padded to five digits when one is set, otherwise `Invoice` plus the counter's next number zero-padded to five digits (e.g. Invoice00042). Finalization SHALL be refused with a warning naming the number when the number being assigned is already used by a stored invoice; the invoice SHALL remain a draft with no state changed. Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft, and reopening SHALL release the number.
+The system SHALL assign an invoice number at finalization: `Invoice` plus the draft's stored number left-padded to five digits when one is set, otherwise `Invoice` plus the counter's next number zero-padded to five digits (e.g. Invoice00042). Finalization SHALL be refused with a warning naming the number when the number being assigned is already used by a stored invoice; the invoice SHALL remain a draft with no state changed.
 
 #### Scenario: Sequential numbering
 - **WHEN** Invoice00042 is finalized and then another draft is finalized
@@ -57,6 +57,9 @@ The system SHALL assign an invoice number at finalization: `Invoice` plus the dr
 #### Scenario: Number already used refuses finalization
 - **WHEN** a draft stored with number "00042" is finalized and a stored invoice already holds Invoice00042
 - **THEN** finalization is refused with a warning naming Invoice00042, and the invoice remains a draft
+
+### Requirement: Finalized invoices are locked but reopenable
+Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft, and reopening SHALL release the number.
 
 #### Scenario: Edit finalized invoice
 - **WHEN** the user attempts to edit lines of a finalized invoice
