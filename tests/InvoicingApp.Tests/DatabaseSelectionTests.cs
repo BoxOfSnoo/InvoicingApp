@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text;
 using InvoicingApp.Core;
 using InvoicingApp.Data;
@@ -65,6 +66,71 @@ public class DatabaseSelectionTests : IDisposable
         var bogus = Path.Combine(_dir, "bogus.db");
         File.WriteAllText(bogus, "definitely not sqlite" + new string('x', 200));
         Assert.ThrowsAny<Exception>(() => new SqliteDatabase(bogus));
+    }
+
+    private string MakeDb(string name)
+    {
+        var path = Path.Combine(_dir, name);
+        File.WriteAllText(path, "x");
+        return path;
+    }
+
+    [Fact]
+    public void RecentDatabases_OrderedMostRecentFirst()
+    {
+        var config = new DatabaseConfig(Path.Combine(_dir, "config.json"));
+        var a = MakeDb("a.db");
+        var b = MakeDb("b.db");
+        var c = MakeDb("c.db");
+        config.Save(a);
+        config.Save(b);
+        config.Save(c);
+        Assert.Equal(new[] { c, b, a }, config.LoadRecent());
+    }
+
+    [Fact]
+    public void RecentDatabases_DuplicateMovesToTop()
+    {
+        var config = new DatabaseConfig(Path.Combine(_dir, "config.json"));
+        var a = MakeDb("a.db");
+        var b = MakeDb("b.db");
+        var c = MakeDb("c.db");
+        config.Save(a);
+        config.Save(b);
+        config.Save(c);
+        config.Save(a);
+        Assert.Equal(new[] { a, c, b }, config.LoadRecent());
+    }
+
+    [Fact]
+    public void RecentDatabases_CappedAtFive()
+    {
+        var config = new DatabaseConfig(Path.Combine(_dir, "config.json"));
+        var paths = Enumerable.Range(1, 7).Select(i => MakeDb($"{i}.db")).ToList();
+        foreach (var path in paths)
+            config.Save(path);
+        Assert.Equal(new[] { paths[6], paths[5], paths[4], paths[3], paths[2] }, config.LoadRecent());
+    }
+
+    [Fact]
+    public void LoadRecent_MissingFilesDropped()
+    {
+        var config = new DatabaseConfig(Path.Combine(_dir, "config.json"));
+        var a = MakeDb("a.db");
+        var b = MakeDb("b.db");
+        config.Save(a);
+        config.Save(b);
+        File.Delete(a);
+        Assert.Equal(new[] { b }, config.LoadRecent());
+    }
+
+    [Fact]
+    public void LoadRecent_NoRecentField_EmptyList()
+    {
+        var configPath = Path.Combine(_dir, "config.json");
+        File.WriteAllText(configPath, """{"DatabasePath":"my.db"}""");
+        var config = new DatabaseConfig(configPath);
+        Assert.Empty(config.LoadRecent());
     }
 
     public void Dispose()

@@ -14,6 +14,15 @@
           <Button Content="Open Database..." Click="OnOpenDatabase" />
           <Button Content="New Database..." Click="OnNewDatabase" />
         </StackPanel>
+        <TextBlock Text="Recent databases" FontWeight="Bold" Margin="0,8,0,0" />
+        <ListBox ItemsSource="{Binding RecentDatabases}" MaxHeight="120"
+                 DoubleTapped="OnRecentDatabaseDoubleTapped">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
         <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
       </StackPanel>
     </TabItem>
@@ -67,9 +76,9 @@
             <RadioButton Content="Personal access token" IsChecked="{Binding !UseOAuth}" />
             <RadioButton Content="OAuth sign-in" IsChecked="{Binding UseOAuth}" />
             <TextBox Text="{Binding ApiToken}" PasswordChar="*" IsVisible="{Binding !UseOAuth}"
-                     Watermark="API token (stored locally)" />
+                     PlaceholderText="API token (stored locally)" />
             <StackPanel Spacing="8" IsVisible="{Binding UseOAuth}">
-              <TextBox Text="{Binding OAuthClientId}" Watermark="OAuth client ID (from your solidtime admin)" />
+              <TextBox Text="{Binding OAuthClientId}" PlaceholderText="OAuth client ID (from your solidtime admin)" />
               <Button Content="Sign In with solidtime" Command="{Binding SignInCommand}" HorizontalAlignment="Left" />
               <TextBlock Text="Signed in." Foreground="Green" IsVisible="{Binding SignedIn}" />
             </StackPanel>

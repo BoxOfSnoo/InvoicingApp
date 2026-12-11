@@ -23,6 +23,9 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>App database file location, shown so the user can back it up.</summary>
     public string DatabasePath { get; }
 
+    /// <summary>Recently used database files, most recent first (max 5).</summary>
+    public ObservableCollection<string> RecentDatabases { get; } = [];
+
     [ObservableProperty] public partial string Host { get; set; } = "";
     [ObservableProperty] public partial string Port { get; set; } = "5432";
     [ObservableProperty] public partial string Database { get; set; } = "";
@@ -75,6 +78,10 @@ public partial class SettingsViewModel : ObservableObject
     public void SwitchDatabase(string path)
     {
         _config.Save(path);
+        RecentDatabases.Remove(path);
+        RecentDatabases.Insert(0, path);
+        while (RecentDatabases.Count > 5)
+            RecentDatabases.RemoveAt(RecentDatabases.Count - 1);
         StatusMessage = $"Database set to {Path.GetFileName(path)}.";
     }
 
@@ -86,6 +93,8 @@ public partial class SettingsViewModel : ObservableObject
         _oauth = oauth ?? new SolidtimeOAuthService(new System.Net.Http.HttpClientHandler());
         _config = config;
         DatabasePath = databasePath;
+        foreach (var recent in _config.LoadRecent())
+            RecentDatabases.Add(recent);
         var settings = repository.Get();
         _loading = true;
         Host = settings.SolidtimeHost;

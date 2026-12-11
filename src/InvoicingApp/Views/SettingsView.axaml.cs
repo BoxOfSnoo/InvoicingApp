@@ -117,6 +117,22 @@ public partial class SettingsView : UserControl
         var path = files.Count == 1 ? files[0].TryGetLocalPath() : null;
         if (path is null) return;
 
+        SwitchToDatabase(vm, owner, path);
+    }
+
+    /// <summary>Double-click on the recent databases list switches to the selected entry.</summary>
+    private void OnRecentDatabaseDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (sender is not ListBox { SelectedItem: string path }) return;
+        if (DataContext is not SettingsViewModel vm) return;
+        if (path == vm.DatabasePath) return; // already active: no-op
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        SwitchToDatabase(vm, owner, path);
+    }
+
+    /// <summary>Validates a database file, then makes it active and rebuilds the app around it.</summary>
+    private void SwitchToDatabase(SettingsViewModel vm, Window owner, string path)
+    {
         // Validate before committing: a file that cannot be opened must not become the pointer.
         // shortcut: SQLite-specific validation lives in the view layer; Core stays provider-free
         try
