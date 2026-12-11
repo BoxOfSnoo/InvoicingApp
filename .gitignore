@@ -5,3 +5,4 @@ invoices.db
 *.user
 *.suo
 .vs/
+scratch/
