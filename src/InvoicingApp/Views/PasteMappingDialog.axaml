@@ -29,7 +29,14 @@
     <TextBlock Text="Preview of how the example row parses:" />
     <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-      <Button Content="Paste" Click="OnPaste" />
+      <Button Click="OnPaste">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                Stroke="#1976D2"
+                Data="{Binding Source={StaticResource IconSave}, Converter={StaticResource GeometryString}}" />
+          <TextBlock Text="Paste" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
       <Button Content="Cancel" Click="OnCancel" />
     </StackPanel>
   </StackPanel>

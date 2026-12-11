@@ -30,12 +30,12 @@ public class SolidtimeRoundingTests
 
         var child = lines[1];
         Assert.Equal(new DateOnly(DateTime.Today.Year, 10, 27), child.Date);
-        Assert.Equal("Endpoint work (02:00)", child.Description);
-        Assert.Equal("Oct-27 – Endpoint work (02:00)", child.DisplayText);
+        Assert.Equal("Endpoint work", child.Description);
+        Assert.Equal("Oct-27 – Endpoint work", child.DisplayText);
 
         // Unparseable date keeps the old single-text form with no Date field.
         Assert.Null(lines[2].Date);
-        Assert.Equal("someday – Chat (01:00)", lines[2].Description);
+        Assert.Equal("someday – Chat", lines[2].Description);
     }
 
     // Multi-project selections get one summary per project, each with its own rate — not one blended summary.

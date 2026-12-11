@@ -32,7 +32,7 @@ The system SHALL add user-selected entries as lines on a draft invoice, storing 
 
 #### Scenario: Entry date is stored unformatted
 - **WHEN** an entry dated 2026-10-27 becomes a line
-- **THEN** the line's date field holds that date and the exported line reads "Oct-27 – <description> (<time spent>)"
+- **THEN** the line's date field holds that date and the exported line reads "Oct-27 – <description>"
 
 ### Requirement: Solidtime is read-only
 The system SHALL NOT write to the solidtime database; marking entries as invoiced remains a manual action in solidtime.

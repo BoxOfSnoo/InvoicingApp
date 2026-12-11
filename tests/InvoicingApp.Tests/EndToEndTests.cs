@@ -100,7 +100,7 @@ public class EndToEndTests
         var xlsxPath = Path.Combine(dir, "Invoice00001.xlsx");
         InvoiceExcelReport.Generate(data, xlsxPath);
         using (var workbook = new XLWorkbook(xlsxPath))
-            Assert.Equal(3, workbook.Worksheets.First().RowsUsed().Count(r => r.Cell(1).GetString() == "Setup env" || r.Cell(1).GetString() == "Feature A" || r.Cell(1).GetString() == "Nov-03 – Deploy (03:00)"));
+            Assert.Equal(3, workbook.Worksheets.First().RowsUsed().Count(r => r.Cell(1).GetString() == "Setup env" || r.Cell(1).GetString() == "Feature A" || r.Cell(1).GetString() == "Nov-03 – Deploy"));
 
         // 9. Mark paid.
         invoices.MarkPaid(invoice.Id, DateOnly.FromDateTime(DateTime.Today));

@@ -147,7 +147,7 @@ public static class SolidtimeProjection
                 if (DateOnly.TryParse($"{entry.TaskDate} {DateTime.Today.Year}", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
                     line.Date = date;
-                    line.Description = $"{entry.Description} ({entry.TimeSpent})";
+                    line.Description = entry.Description;
                 }
                 else
                 {
@@ -161,5 +161,5 @@ public static class SolidtimeProjection
         return lines;
     }
 
-    public static string Detail(SolidtimeEntry entry) => $"{entry.TaskDate} – {entry.Description} ({entry.TimeSpent})";
+    public static string Detail(SolidtimeEntry entry) => $"{entry.TaskDate} – {entry.Description}";
 }
