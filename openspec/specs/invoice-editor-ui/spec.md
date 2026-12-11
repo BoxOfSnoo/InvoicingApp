@@ -73,12 +73,16 @@ The invoice screen SHALL offer the invoice date through a date picker control in
 - **WHEN** a draft is saved with a date picked from the date picker
 - **THEN** the invoice is stored with that date and no date-parse error is possible
 
-### Requirement: Widened customer dropdown
-The invoice screen's customer dropdown SHALL be wide enough to display long customer names: its minimum width SHALL be three times the width of the adjacent date field column's default (approximately 700 px), overriding the list-column width that previously capped it.
+### Requirement: Customer dropdown width is bounded
+The invoice screen's customer dropdown SHALL size to the selected customer's name within a bounded width: a minimum width keeps short names usable, and a maximum width (480 px) ensures the dropdown cannot grow into the adjacent invoice date and number fields.
 
-#### Scenario: Long customer names visible
-- **WHEN** the invoice screen displays a customer whose name is longer than the previous dropdown width
-- **THEN** the dropdown is approximately 700 px wide so the name is visible without truncation
+#### Scenario: Long customer names stay within the cap
+- **WHEN** the invoice screen displays a customer with a very long name
+- **THEN** the dropdown grows toward but never past its maximum width, leaving the date and number fields in place
+
+#### Scenario: Short name keeps the minimum width
+- **WHEN** the selected customer has a short name
+- **THEN** the dropdown holds its minimum width instead of shrinking to the text
 
 ### Requirement: Reorder gripper on each line
 The invoice screen SHALL show a gripper handle at the left edge of every line row. Pressing the gripper and dragging SHALL pick the line up for reordering; the drag SHALL be available only while the selected invoice is a draft.

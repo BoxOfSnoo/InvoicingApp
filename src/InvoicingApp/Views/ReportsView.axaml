@@ -16,7 +16,7 @@
         <StackPanel DockPanel.Dock="Top" Margin="16,12,16,0" Spacing="10">
             <TextBlock Text="Reports" FontSize="18" FontWeight="Bold" />
             <StackPanel Orientation="Horizontal" Spacing="10">
-                <TextBlock Text="Report:" VerticalAlignment="Center" />
+                <TextBlock Text="Report:" Width="90" VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{Binding Reports}"
                           SelectedItem="{Binding SelectedReport}"
                           DisplayMemberBinding="{Binding Title}"
@@ -26,7 +26,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:ReportFilterItem">
                         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,2">
-                            <TextBlock Text="{Binding Descriptor.Label}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Descriptor.Label}" Width="90" VerticalAlignment="Center" />
                             <ComboBox ItemsSource="{Binding Options}"
                                       SelectedItem="{Binding Value}"
                                       MinWidth="180"

@@ -122,9 +122,10 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsDraft}">
-          <StackPanel Spacing="4" MinWidth="700">
+          <StackPanel Spacing="4">
             <TextBlock Text="Customer" />
-            <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding SelectedCustomer}">
+            <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding SelectedCustomer}"
+                      MinWidth="240" MaxWidth="480">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="core:Customer">
                   <TextBlock Text="{Binding Name}" />
