@@ -138,4 +138,18 @@ public class EndToEndTests
         var restored = new SqliteCustomerRepository(new SqliteDatabase(backupPath));
         Assert.Equal("Acme", restored.GetAll().Single().Name);
     }
+
+    [Fact]
+    public void Backup_TargetEqualToLiveDatabase_ThrowsAndKeepsData()
+    {
+        var dir = Directory.CreateTempSubdirectory("backup-").FullName;
+        var dbPath = Path.Combine(dir, "invoices.db");
+        var db = new SqliteDatabase(dbPath);
+        new SqliteCustomerRepository(db).Add(new Customer { Name = "Acme", HourlyRate = 85m });
+
+        Assert.Throws<InvalidOperationException>(() => SqliteDatabase.BackupTo(dbPath, dbPath));
+
+        // The live database survived the refused backup.
+        Assert.Equal("Acme", new SqliteCustomerRepository(new SqliteDatabase(dbPath)).GetAll().Single().Name);
+    }
 }

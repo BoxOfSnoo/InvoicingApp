@@ -32,6 +32,13 @@ public sealed class SqliteDatabase
     /// connections are open, unlike a raw file copy which can catch a write mid-flight.</summary>
     public static void BackupTo(string sourcePath, string targetPath)
     {
+        // The delete below would erase the live database if the user picks it as the target.
+        var source = System.IO.Path.GetFullPath(sourcePath);
+        var target = System.IO.Path.GetFullPath(targetPath);
+        if (string.Equals(source, target, OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal))
+            throw new InvalidOperationException("The backup target is the live database file; choose a different path.");
         File.Delete(targetPath);
         using var connection = new SqliteConnection(
             new SqliteConnectionStringBuilder { DataSource = sourcePath, Mode = SqliteOpenMode.ReadOnly }.ToString());

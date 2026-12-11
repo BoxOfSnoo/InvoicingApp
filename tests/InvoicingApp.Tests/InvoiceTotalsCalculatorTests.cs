@@ -300,4 +300,19 @@ public class InvoiceTotalsCalculatorTests
         var tax = Assert.Single(totals.Taxes);
         Assert.Equal(13m, tax.Amount);
     }
+
+    [Fact]
+    public void FinalizedInvoice_WithEmptySnapshot_IgnoresCustomerTaxesAddedLater()
+    {
+        // Finalized with no taxes; the customer gains GST afterwards. The issued
+        // document must keep its snapshot (empty = no taxes), not pick up the new one.
+        var invoice = new Invoice { Status = InvoiceStatus.Finalized, CustomerId = 1, Lines = [Line(1, 100)] };
+        var customer = new Customer { Name = "x", TaxIds = [1] };
+        var definitions = new[] { new TaxDefinition { Id = 1, Name = "GST", Rate = 0.05m } };
+
+        var totals = InvoiceTotalsCalculator.Calculate(invoice, customer, definitions);
+
+        Assert.Empty(totals.Taxes);
+        Assert.Equal(100m, totals.GrandTotal);
+    }
 }

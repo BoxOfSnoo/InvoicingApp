@@ -33,11 +33,13 @@ public static class InvoiceTotalsCalculator
         return new InvoiceTotals(subtotal, applied, subtotal + applied.Sum(t => t.Amount));
     }
 
-    /// <summary>Taxes shown on a stored invoice: the finalization snapshot when present,
-    /// otherwise the customer's currently selected taxes. No customer and no snapshot = no taxes.</summary>
+    /// <summary>Taxes shown on a stored invoice. Finalized/paid invoices use only their
+    /// finalization snapshot — an empty snapshot means no taxes, so taxes added to the
+    /// customer later can never change an issued document. Drafts fall back to the
+    /// customer's currently selected taxes.</summary>
     public static InvoiceTotals Calculate(Invoice invoice, Customer? customer, IReadOnlyList<TaxDefinition> definitions)
     {
-        if (invoice.Taxes.Count > 0)
+        if (invoice.Taxes.Count > 0 || invoice.Status != InvoiceStatus.Draft)
             return Calculate(invoice.Lines, invoice.Taxes);
         var taxes = (customer?.TaxIds ?? [])
             .Select(id => definitions.FirstOrDefault(d => d.Id == id))

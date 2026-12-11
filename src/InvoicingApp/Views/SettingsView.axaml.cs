@@ -99,7 +99,15 @@ public partial class SettingsView : UserControl
         var path = file.TryGetLocalPath();
         if (path is null) return;
 
-        SqliteDatabase.BackupTo(vm.DatabasePath, path);
+        try
+        {
+            SqliteDatabase.BackupTo(vm.DatabasePath, path);
+        }
+        catch (Exception ex)
+        {
+            vm.SetStatus($"Backup failed: {ex.Message}");
+            return;
+        }
         vm.SetStatus($"Backup written to {Path.GetFileName(path)}.");
     }
 
