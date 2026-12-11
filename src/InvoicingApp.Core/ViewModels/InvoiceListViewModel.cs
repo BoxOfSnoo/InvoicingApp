@@ -24,6 +24,11 @@ public partial class InvoiceListViewModel : ObservableObject
     [ObservableProperty] public partial Customer? SelectedCustomer { get; set; }
     [ObservableProperty] public partial DateTime? InvoiceDate { get; set; } = DateTime.Today;
     [ObservableProperty] public partial string Notes { get; set; } = "";
+    /// <summary>Editor field for the draft's invoice number; blank means "assign at finalize".
+    /// Watermark shows <see cref="SuggestedNumber"/>, which is never submitted.</summary>
+    [ObservableProperty] public partial string NumberText { get; set; } = "";
+    /// <summary>Watermark hint: the number a blank draft's finalization would assign.</summary>
+    [ObservableProperty] public partial string SuggestedNumber { get; set; } = "";
     [ObservableProperty] public partial string? StatusMessage { get; set; }
     [ObservableProperty] public partial InvoiceTotals? Totals { get; set; }
     /// <summary>Parsed clipboard data awaiting the column-mapping picker; the view
@@ -107,12 +112,14 @@ public partial class InvoiceListViewModel : ObservableObject
             SelectedCustomer = null;
             InvoiceDate = DateTime.Today;
             Notes = "";
+            NumberText = "";
             OnPropertyChanged(nameof(SelectedCustomer));
         }
         else
         {
             InvoiceDate = value.InvoiceDate.ToDateTime(TimeOnly.MinValue);
             Notes = value.Notes;
+            NumberText = value.Number?.Trim() ?? "";
             // Populate the editor lines BEFORE LoadCustomers/SelectedCustomer: both reset
             // SelectedCustomer, which recomputes totals and syncs the draft's lines from the
             // editor collection. Syncing before population would swap in the previously
@@ -136,6 +143,7 @@ public partial class InvoiceListViewModel : ObservableObject
         OnPropertyChanged(nameof(CanReopen));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(BusinessName));
+        SuggestedNumber = IsDraft ? _invoiceRepository.SuggestedInvoiceNumber() : "";
         RecomputeTotals();
     }
 
@@ -189,6 +197,9 @@ public partial class InvoiceListViewModel : ObservableObject
         }
 
         var date = TryGetDate();
+        // Same padding Finalize applies, so drafts store what the user sees in the field.
+        var number = string.IsNullOrWhiteSpace(NumberText) ? null : NumberText.Trim().PadLeft(5, '0');
+        NumberText = number ?? "";
 
         if (SelectedInvoice is { } invoice)
         {
@@ -201,6 +212,7 @@ public partial class InvoiceListViewModel : ObservableObject
             invoice.CustomerId = SelectedCustomer.Id;
             invoice.InvoiceDate = date;
             invoice.Notes = Notes;
+            invoice.Number = number;
             try
             {
                 _invoiceRepository.Update(invoice);
@@ -220,6 +232,7 @@ public partial class InvoiceListViewModel : ObservableObject
                 CustomerId = SelectedCustomer.Id,
                 InvoiceDate = date,
                 Notes = Notes,
+                Number = number,
                 Lines = Lines.ToList(),
             };
             _invoiceRepository.Add(draft);

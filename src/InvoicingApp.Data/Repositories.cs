@@ -250,8 +250,8 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
         using var transaction = connection.BeginTransaction();
         invoice.Id = (int)connection.ExecuteScalar<long>(
             """
-            INSERT INTO invoices (customer_id, invoice_date, notes, status)
-            VALUES ($customerId, $date, $notes, 'draft') RETURNING id
+            INSERT INTO invoices (customer_id, invoice_date, notes, number, status)
+            VALUES ($customerId, $date, $notes, $number, 'draft') RETURNING id
             """,
             HeaderParams(invoice), transaction);
         foreach (var line in invoice.Lines)
@@ -265,7 +265,7 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
         RequireDraftInDb(connection, invoice.Id);
         using var transaction = connection.BeginTransaction();
         connection.Execute(
-            "UPDATE invoices SET customer_id = $customerId, invoice_date = $date, notes = $notes WHERE id = $id",
+            "UPDATE invoices SET customer_id = $customerId, invoice_date = $date, notes = $notes, number = $number WHERE id = $id",
             HeaderParams(invoice), transaction);
         connection.Execute("DELETE FROM invoice_lines WHERE invoice_id = $id", new { id = invoice.Id }, transaction);
         foreach (var line in invoice.Lines)
@@ -286,8 +286,8 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
         using var transaction = connection.BeginTransaction();
         try
         {
-            var invoice = connection.QuerySingleOrDefault<(long CustomerId, string Status)?>(
-                "SELECT customer_id AS CustomerId, status AS Status FROM invoices WHERE id = $id", new { id }, transaction);
+            var invoice = connection.QuerySingleOrDefault<(long CustomerId, string Status, string? Number)?>(
+                "SELECT customer_id AS CustomerId, status AS Status, number AS Number FROM invoices WHERE id = $id", new { id }, transaction);
             if (invoice is null) throw new InvalidOperationException("Invoice not found.");
             if (invoice.Value.Status != "draft") throw new InvalidOperationException("Only draft invoices can be finalized.");
 
@@ -299,12 +299,18 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
                 """,
                 new { customerId = invoice.Value.CustomerId }, transaction).ToList();
 
-            var next = connection.QuerySingle<long>("SELECT next_invoice_number FROM settings WHERE id = 1", transaction: transaction);
-            var number = $"Invoice{next:00000}";
+            // A preset draft number does not consume the counter; the Invoice prefix is
+            // added only here, so drafts and the editor watermark carry bare digits.
+            var preset = string.IsNullOrWhiteSpace(invoice.Value.Number) ? null : invoice.Value.Number.Trim();
+            var next = preset is null ? connection.QuerySingle<long>("SELECT next_invoice_number FROM settings WHERE id = 1", transaction: transaction) : 0;
+            var number = "Invoice" + (preset ?? next.ToString()).PadLeft(5, '0');
+            // The draft's own row carries its preset number, so exclude it from the collision check.
             var collision = connection.ExecuteScalar<long>(
-                "SELECT EXISTS(SELECT 1 FROM invoices WHERE number = $number)", new { number }, transaction) != 0;
+                "SELECT EXISTS(SELECT 1 FROM invoices WHERE number = $number AND id <> $id)", new { id, number }, transaction) != 0;
             if (collision)
-                throw new InvalidOperationException($"Invoice number {number} is already used by a stored invoice. Adjust the next-number setting.");
+                throw new InvalidOperationException(preset is null
+                    ? $"Invoice number {number} is already used by a stored invoice. Adjust the next-number setting."
+                    : $"Invoice number {number} is already used by a stored invoice. Clear or change the invoice number.");
 
             connection.Execute(
                 "UPDATE invoices SET status = 'finalized', number = $number WHERE id = $id", new { id, number }, transaction);
@@ -313,7 +319,8 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
                 connection.Execute(
                     "INSERT INTO invoice_taxes (invoice_id, position, name, rate, registration) VALUES ($invoiceId, $position, $name, $rate, $registration)",
                     new { invoiceId = id, position = position++, name = tax.Name, rate = tax.Rate, registration = tax.Registration }, transaction);
-            connection.Execute("UPDATE settings SET next_invoice_number = $next WHERE id = 1", new { next = next + 1 }, transaction);
+            if (preset is null)
+                connection.Execute("UPDATE settings SET next_invoice_number = $next WHERE id = 1", new { next = next + 1 }, transaction);
             transaction.Commit();
             return number;
         }
@@ -361,12 +368,22 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
         return connection.ExecuteScalar<long>("SELECT EXISTS(SELECT 1 FROM invoices WHERE number = $number)", new { number }) != 0;
     }
 
+    /// <summary>Bare five-digit digits (no Invoice prefix; Finalize adds it) — the number
+    /// a blank draft's finalization would assign next.</summary>
+    public string SuggestedInvoiceNumber()
+    {
+        using var connection = db.Open();
+        var next = connection.QuerySingle<long>("SELECT next_invoice_number FROM settings WHERE id = 1");
+        return $"{next:00000}";
+    }
+
     private static object HeaderParams(Invoice invoice) => new
     {
         id = invoice.Id,
         customerId = invoice.CustomerId,
         date = invoice.InvoiceDate.ToString("yyyy-MM-dd"),
         notes = invoice.Notes,
+        number = invoice.Number,
     };
 
     private static void InsertLine(IDbConnection connection, IDbTransaction transaction, int invoiceId, InvoiceLine line)

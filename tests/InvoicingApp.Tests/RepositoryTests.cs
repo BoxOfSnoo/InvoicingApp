@@ -311,6 +311,20 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void UpdateDraft_PersistsNumber()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id, ("A", 1m, 10m));
+        invoice.Number = "2026-042";
+        Invoices.Update(invoice);
+        Assert.Equal("2026-042", Invoices.Get(invoice.Id)!.Number);
+
+        invoice.Number = null;
+        Invoices.Update(invoice);
+        Assert.Null(Invoices.Get(invoice.Id)!.Number);
+    }
+
+    [Fact]
     public void DeleteDraft_RemovesInvoiceAndLines()
     {
         var customer = NewCustomer("Acme");
@@ -335,6 +349,18 @@ public sealed class RepositoryTests : IDisposable
         var invoice = NewDraft(customer.Id, ("A", 1m, 10m));
         Invoices.Finalize(invoice.Id);
         Assert.Throws<InvalidOperationException>(() => Invoices.Update(invoice));
+    }
+
+    [Fact]
+    public void SuggestedInvoiceNumber_MatchesNextFinalizeAssignment()
+    {
+        var customer = NewCustomer("Acme");
+        Settings.SetNextInvoiceNumber(1042);
+        var invoice = NewDraft(customer.Id);
+
+        var suggestion = Invoices.SuggestedInvoiceNumber();
+        Assert.Equal("01042", suggestion);
+        Assert.Equal("Invoice" + suggestion, Invoices.Finalize(invoice.Id));
     }
 
     [Fact]
@@ -372,6 +398,51 @@ public sealed class RepositoryTests : IDisposable
 
         Assert.Throws<InvalidOperationException>(() => Invoices.Finalize(second.Id));
         Assert.Equal(InvoiceStatus.Draft, Invoices.Get(second.Id)!.Status);
+    }
+
+    [Fact]
+    public void Finalize_PresetNumber_GetsInvoicePrefixAndCounterUnchanged()
+    {
+        var customer = NewCustomer("Acme");
+        Settings.SetNextInvoiceNumber(1042);
+        var invoice = NewDraft(customer.Id);
+        invoice.Number = "2026-042";
+        Invoices.Update(invoice);
+
+        Assert.Equal("Invoice2026-042", Invoices.Finalize(invoice.Id));
+        Assert.Equal(1042, Settings.Get().NextInvoiceNumber);
+        Assert.Equal("01042", Invoices.SuggestedInvoiceNumber());
+    }
+
+    [Fact]
+    public void Finalize_ShortPresetNumber_IsPadded()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id);
+        invoice.Number = "42";
+        Invoices.Update(invoice);
+
+        Assert.Equal("Invoice00042", Invoices.Finalize(invoice.Id));
+        Assert.Equal(1, Settings.Get().NextInvoiceNumber); // counter untouched by presets
+    }
+
+    [Fact]
+    public void Finalize_PresetNumberCollision_RefusedStaysDraft()
+    {
+        var customer = NewCustomer("Acme");
+        var first = NewDraft(customer.Id);
+        Invoices.Finalize(first.Id); // Invoice00001
+
+        var second = NewDraft(customer.Id);
+        second.Number = "00001";
+        Invoices.Update(second);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => Invoices.Finalize(second.Id));
+        Assert.Contains("Invoice00001", ex.Message);
+        var reloaded = Invoices.Get(second.Id)!;
+        Assert.Equal(InvoiceStatus.Draft, reloaded.Status);
+        Assert.Equal("00001", reloaded.Number); // refused finalize changed nothing
+        Assert.Equal(2, Settings.Get().NextInvoiceNumber);
     }
 
     [Fact]

@@ -491,6 +491,91 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public void SelectDraft_BlankNumber_SuggestsNextNumber()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        Assert.Equal("", vm.NumberText);
+        Assert.Equal("00001", vm.SuggestedNumber);
+    }
+
+    [Fact]
+    public void SelectDraft_StoredNumber_FillsField()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Number = "2026-042";
+        invoices.Update(invoice);
+        vm.SelectedInvoice = invoice;
+
+        Assert.Equal("2026-042", vm.NumberText);
+    }
+
+    [Fact]
+    public void Save_TypedNumber_Persists()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+        vm.NumberText = "  2026-042 ";
+        Assert.NotNull(vm.SelectedCustomer);
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal("2026-042", invoices.Get(invoice.Id).Number);
+    }
+
+    [Fact]
+    public void Save_ShortNumber_IsPaddedToFiveDigits()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+        vm.NumberText = "42";
+        Assert.NotNull(vm.SelectedCustomer);
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal("00042", invoices.Get(invoice.Id).Number);
+        Assert.Equal("00042", vm.NumberText);
+    }
+
+    [Fact]
+    public void Save_BlankNumber_ClearsStored()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Number = "2026-042";
+        invoices.Update(invoice);
+        vm.SelectedInvoice = invoice;
+        vm.NumberText = "";
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.Null(invoices.Get(invoice.Id).Number);
+    }
+
+    [Fact]
+    public void Finalize_PresetCollision_MessageNamesNumberAndStaysDraft()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var first = CreateDraft(customers, invoices);
+        invoices.Finalize(first.Id); // takes Invoice00001
+        var second = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = second;
+        vm.NumberText = "00001";
+        vm.SaveCommand.Execute(null);
+
+        vm.FinalizeInvoiceCommand.Execute(null);
+
+        Assert.Contains("Invoice00001", vm.StatusMessage);
+        Assert.True(vm.IsDraft);
+        Assert.Equal(InvoiceStatus.Draft, invoices.Get(second.Id).Status);
+    }
+
+    [Fact]
     public void MarkPaid_RequiresFinalized()
     {
         var (vm, invoices, customers, _, _) = Create();

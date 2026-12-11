@@ -28,7 +28,7 @@ public sealed class SqliteDatabaseTests : IDisposable
         using var connection = db.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM _schema_migrations";
-        Assert.Equal(13L, (long)command.ExecuteScalar()!);
+        Assert.Equal(14L, (long)command.ExecuteScalar()!);
     }
 
     [Fact]

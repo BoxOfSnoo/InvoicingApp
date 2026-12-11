@@ -138,6 +138,12 @@
                                 SelectedDateFormat="Custom" CustomDateFormatString="yyyy-MM-dd"
                                 SelectedDate="{Binding InvoiceDate}" />
           </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="Invoice number" />
+            <TextBox Width="160" HorizontalAlignment="Left"
+                     Text="{Binding NumberText}"
+                     PlaceholderText="{Binding SuggestedNumber}" />
+          </StackPanel>
         </StackPanel>
 
         <StackPanel Spacing="4" IsEnabled="{Binding IsDraft}">

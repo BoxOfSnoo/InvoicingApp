@@ -36,6 +36,8 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         _invoices.Add(invoice);
     }
 
+    public string SuggestedInvoiceNumber() => $"{NextInvoiceNumber:00000}";
+
     public void Update(Invoice invoice)
     {
         if (invoice.Status != InvoiceStatus.Draft)
@@ -44,6 +46,7 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         existing.CustomerId = invoice.CustomerId;
         existing.InvoiceDate = invoice.InvoiceDate;
         existing.Notes = invoice.Notes;
+        existing.Number = invoice.Number;
         existing.Lines = invoice.Lines;
     }
 
@@ -60,8 +63,10 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
         if (invoice.Status != InvoiceStatus.Draft)
             throw new InvalidOperationException("Only draft invoices can be finalized.");
-        var number = $"Invoice{NextInvoiceNumber:00000}";
-        if (NumberCollision?.Invoke(invoice.Id) == true)
+        // A preset draft number does not consume the counter; Finalize alone adds the prefix.
+        var preset = invoice.Number;
+        var number = "Invoice" + (preset ?? NextInvoiceNumber.ToString()).PadLeft(5, '0');
+        if (NumberCollision?.Invoke(invoice.Id) == true || _invoices.Any(i => i.Number == number && i.Id != invoice.Id))
             throw new InvalidOperationException($"Invoice number {number} already exists.");
         var customer = _customers.Get(invoice.CustomerId)
             ?? throw new InvalidOperationException($"No customer {invoice.CustomerId}");
@@ -74,7 +79,8 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
             .Where(d => d is not null)
             .Select(d => new InvoiceTax { Name = d!.Name, Rate = d.Rate, Registration = d.Registration })
             .ToList();
-        NextInvoiceNumber++;
+        if (preset is null)
+            NextInvoiceNumber++;
         return number;
     }
 

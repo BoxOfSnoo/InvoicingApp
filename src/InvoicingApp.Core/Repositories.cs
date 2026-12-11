@@ -46,6 +46,9 @@ public interface IInvoiceRepository
     /// <summary>Single transaction: snapshots the customer's selected taxes, assigns the next
     /// InvoiceNNNNN number and advances the counter. Returns the assigned number.</summary>
     string Finalize(int id);
+    /// <summary>The number a blank draft's finalization would assign next, as bare digits
+    /// (e.g. 00042; Finalize adds the Invoice prefix).</summary>
+    string SuggestedInvoiceNumber();
     /// <summary>Throws when the invoice is not finalized.</summary>
     void MarkPaid(int id, DateOnly paymentDate);
 
