@@ -35,13 +35,13 @@ public sealed class SqliteBusinessProfileRepository(SqliteDatabase db) : IBusine
 
 public sealed class SqliteTaxRepository(SqliteDatabase db) : ITaxRepository
 {
-    private sealed record TaxRow(long Id, string Name, string Rate, string Registration, string Provinces);
+    private sealed record TaxRow(long Id, string Name, string Rate, string Registration, string Provinces, string RegistrationLabel, long AlwaysShow);
 
     public IReadOnlyList<TaxDefinition> GetAll()
     {
         using var connection = db.Open();
-        return connection.Query<TaxRow>("SELECT id AS Id, name AS Name, rate AS Rate, registration AS Registration, provinces AS Provinces FROM taxes ORDER BY name")
-            .Select(r => new TaxDefinition { Id = (int)r.Id, Name = r.Name, Rate = Money.Parse(r.Rate), Registration = r.Registration, Provinces = r.Provinces })
+        return connection.Query<TaxRow>("SELECT id AS Id, name AS Name, rate AS Rate, registration AS Registration, provinces AS Provinces, registration_label AS RegistrationLabel, always_show AS AlwaysShow FROM taxes ORDER BY name")
+            .Select(r => new TaxDefinition { Id = (int)r.Id, Name = r.Name, Rate = Money.Parse(r.Rate), Registration = r.Registration, Provinces = r.Provinces, RegistrationLabel = r.RegistrationLabel, AlwaysShowOnInvoice = r.AlwaysShow != 0 })
             .ToList();
     }
 
@@ -49,22 +49,22 @@ public sealed class SqliteTaxRepository(SqliteDatabase db) : ITaxRepository
     {
         using var connection = db.Open();
         tax.Id = (int)connection.ExecuteScalar<long>(
-            "INSERT INTO taxes (name, rate, registration, provinces) VALUES ($name, $rate, $registration, $provinces) RETURNING id",
-            new { name = tax.Name, rate = tax.Rate, registration = tax.Registration, provinces = tax.Provinces });
+            "INSERT INTO taxes (name, rate, registration, provinces, registration_label, always_show) VALUES ($name, $rate, $registration, $provinces, $label, $alwaysShow) RETURNING id",
+            new { name = tax.Name, rate = tax.Rate, registration = tax.Registration, provinces = tax.Provinces, label = tax.RegistrationLabel, alwaysShow = tax.AlwaysShowOnInvoice ? 1 : 0 });
     }
 
     public void Update(TaxDefinition tax)
     {
         using var connection = db.Open();
         connection.Execute(
-            "UPDATE taxes SET name = $name, rate = $rate, registration = $registration, provinces = $provinces WHERE id = $id",
-            new { id = tax.Id, name = tax.Name, rate = tax.Rate, registration = tax.Registration, provinces = tax.Provinces });
+            "UPDATE taxes SET name = $name, rate = $rate, registration = $registration, provinces = $provinces, registration_label = $label, always_show = $alwaysShow WHERE id = $id",
+            new { id = tax.Id, name = tax.Name, rate = tax.Rate, registration = tax.Registration, provinces = tax.Provinces, label = tax.RegistrationLabel, alwaysShow = tax.AlwaysShowOnInvoice ? 1 : 0 });
     }
 
     public bool IsReferenced(int id)
     {
         using var connection = db.Open();
-        var tax = connection.QuerySingle<TaxRow>("SELECT id AS Id, name AS Name, rate AS Rate, registration AS Registration, provinces AS Provinces FROM taxes WHERE id = $id", new { id });
+        var tax = connection.QuerySingle<TaxRow>("SELECT id AS Id, name AS Name, rate AS Rate, registration AS Registration, provinces AS Provinces, registration_label AS RegistrationLabel, always_show AS AlwaysShow FROM taxes WHERE id = $id", new { id });
         // Invoice snapshots have no tax id; they are matched by the name and rate they were taken with.
         return connection.ExecuteScalar<long>(
             """

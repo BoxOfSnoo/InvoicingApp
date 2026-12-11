@@ -50,6 +50,21 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Tax_RegistrationLabelAndAlwaysShow_RoundTrip()
+    {
+        var tax = new TaxDefinition { Name = "HST", Rate = 0.13m, Registration = "RT0001", RegistrationLabel = "GST/HST", AlwaysShowOnInvoice = true };
+        Taxes.Add(tax);
+
+        var loaded = Taxes.GetAll().Single();
+        Assert.Equal("GST/HST", loaded.RegistrationLabel);
+        Assert.True(loaded.AlwaysShowOnInvoice);
+
+        loaded.AlwaysShowOnInvoice = false;
+        Taxes.Update(loaded);
+        Assert.False(Taxes.GetAll().Single().AlwaysShowOnInvoice);
+    }
+
+    [Fact]
     public void Customer_Crud()
     {
         var hst = NewTax("HST", 0.13m);

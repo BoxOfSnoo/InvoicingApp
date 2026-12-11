@@ -9,28 +9,38 @@
     <local:TaxRateConverter x:Key="TaxRate" />
   </UserControl.Resources>
   <Grid ColumnDefinitions="260,*">
-    <ListBox ItemsSource="{Binding Taxes}"
-             SelectedItem="{Binding SelectedTax}"
-             Margin="8">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="core:TaxDefinition">
-          <StackPanel>
-            <TextBlock Text="{Binding Name}" FontWeight="Bold" />
-            <TextBlock Text="{Binding Rate, Converter={StaticResource TaxRate}}" Opacity="0.6" />
-          </StackPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <DockPanel Grid.Column="0" Margin="8">
+      <!-- New-record bar: shaded rounded bar instead of a system button, matching the invoice and customer lists. -->
+      <Border DockPanel.Dock="Top" Background="#14808080" BorderBrush="#1976D2" BorderThickness="2"
+              CornerRadius="6" Padding="0,6" Cursor="Hand"
+              PointerPressed="OnNewTaxBarPressed">
+        <TextBlock Text="New Tax" FontWeight="SemiBold" HorizontalAlignment="Center" />
+      </Border>
+      <ListBox ItemsSource="{Binding Taxes}"
+               SelectedItem="{Binding SelectedTax}"
+               Margin="0,10,0,0">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="core:TaxDefinition">
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+              <TextBlock Text="{Binding Rate, Converter={StaticResource TaxRate}}" Opacity="0.6" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
 
     <ScrollViewer Grid.Column="1" Margin="8">
       <StackPanel Spacing="8" MaxWidth="480" HorizontalAlignment="Left">
-        <Button Content="New Tax" Command="{Binding NewCommand}" HorizontalAlignment="Left" />
         <TextBlock Text="Name" />
         <TextBox Text="{Binding Name}" />
         <TextBlock Text="Rate % (e.g. 13)" />
         <TextBox x:Name="RateBox" Text="{Binding Rate}" MaxWidth="80" HorizontalAlignment="Left" />
         <TextBlock Text="Registration number" />
         <TextBox Text="{Binding Registration}" />
+        <TextBlock Text="Registration label (defaults to the tax name)" />
+        <TextBox Text="{Binding RegistrationLabel}" />
+        <CheckBox Content="Always show this registration number on invoices" IsChecked="{Binding AlwaysShowOnInvoice}" />
         <TextBlock Text="Provinces (comma-separated, e.g. AB, MB; blank = never auto-selected)" />
         <TextBox Text="{Binding Provinces}" />
         <StackPanel Orientation="Horizontal" Spacing="8">

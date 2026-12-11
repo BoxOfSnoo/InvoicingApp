@@ -153,6 +153,61 @@ public class InvoiceExcelReportTests : IDisposable
     }
 
     [Fact]
+    public void RegistrationLines_DraftInvoice_UseCustomerTaxes()
+    {
+        // Drafts carry no finalization snapshot, so the footer must read the applied taxes from the totals.
+        var invoice = new Invoice();
+        var customer = new Customer { Name = "Acme", TaxIds = [7] };
+        TaxDefinition[] definitions = [new() { Id = 7, Name = "HST", Rate = 0.13m, Registration = "RT0001" }];
+        var data = new InvoiceDocumentData(
+            new BusinessProfile { Name = "AYS" },
+            customer,
+            invoice,
+            InvoiceTotalsCalculator.Calculate(invoice, customer, definitions));
+        Assert.Equal(["HST registration: RT0001"], data.RegistrationLines);
+    }
+
+    [Fact]
+    public void RegistrationLines_AlwaysShowTax_PrintsWithoutBeingAppliedAndNeverDuplicates()
+    {
+        var invoice = new Invoice();
+        var customer = new Customer { Name = "Acme", TaxIds = [7] };
+        TaxDefinition[] definitions =
+        [
+            new() { Id = 7, Name = "HST", Rate = 0.13m, Registration = "RT0001", AlwaysShowOnInvoice = true },
+            new() { Id = 8, Name = "GST", Rate = 0.05m, Registration = "RT0002", AlwaysShowOnInvoice = true },
+        ];
+        var data = new InvoiceDocumentData(
+            new BusinessProfile { Name = "AYS" },
+            customer,
+            invoice,
+            InvoiceTotalsCalculator.Calculate(invoice, customer, definitions),
+            definitions);
+
+        // Both always-show taxes print once: the applied one (HST) is not added a second time dynamically.
+        Assert.Equal(["GST registration: RT0002", "HST registration: RT0001"], data.RegistrationLines.OrderBy(l => l).ToList());
+        Assert.Equal(2, data.RegistrationLines.Count);
+    }
+
+    [Fact]
+    public void RegistrationLines_AppliedTax_UsesRegistrationLabel()
+    {
+        var invoice = new Invoice();
+        var customer = new Customer { Name = "Acme", TaxIds = [7] };
+        TaxDefinition[] definitions = [new() { Id = 7, Name = "HST", Rate = 0.13m, Registration = "RT0001", RegistrationLabel = "GST/HST" }];
+        var data = new InvoiceDocumentData(
+            new BusinessProfile { Name = "AYS" },
+            customer,
+            invoice,
+            InvoiceTotalsCalculator.Calculate(invoice, customer, definitions),
+            definitions);
+
+        Assert.Equal(["GST/HST registration: RT0001"], data.RegistrationLines);
+        // Totals still use the tax name.
+        Assert.Equal("HST (13%)", InvoiceDocumentData.TaxLabel(data.Totals.Taxes[0]));
+    }
+
+    [Fact]
     public void PaymentTermsText_CustomerWinsOverProfile()
     {
         var data = Sample(2m, 33.333m);

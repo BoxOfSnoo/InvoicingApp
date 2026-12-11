@@ -68,12 +68,13 @@ public class InvoiceReportTests : IDisposable
     }
 
     [Fact]
-    public void ElegantBoutiqueFooter_IncludesRegistrationLinesAndThankYou()
+    public void ElegantBoutiqueFooter_IncludesNotesAndThankYou_NotRegistrations()
     {
         var invoice = new Invoice
         {
             InvoiceDate = new DateOnly(2026, 11, 27),
             Taxes = [new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }],
+            Notes = "Thanks!",
             Lines = [new InvoiceLine { Description = "Work", Quantity = 1m, UnitPrice = 50m }],
         };
         var data = new InvoiceDocumentData(
@@ -84,8 +85,10 @@ public class InvoiceReportTests : IDisposable
 
         var lines = InvoiceReport.ElegantBoutiqueFooterLines(data);
 
-        Assert.Contains(lines, line => line.Contains("RT0001"));
+        Assert.Contains("Thanks!", lines);
         Assert.Contains("Thank you for your business.", lines);
+        // Registrations live in the page footer now.
+        Assert.DoesNotContain(lines, line => line.Contains("RT0001"));
     }
 
     public void Dispose()

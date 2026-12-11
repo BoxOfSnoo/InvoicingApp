@@ -45,6 +45,14 @@ public static class InvoiceReport
                     ComposeClassicMinimal(page, data);
                     break;
             }
+
+            // Registrations sit in the page footer of every theme, so they repeat on each page.
+            if (data.RegistrationLines.Count > 0)
+                page.Footer().Column(footer =>
+                {
+                    foreach (var registration in data.RegistrationLines)
+                        footer.Item().Text(registration).FontSize(8);
+                });
         });
     });
 
@@ -53,29 +61,27 @@ public static class InvoiceReport
 
     private static void FooterNotes(IContainer container, InvoiceDocumentData data)
     {
-        if (data.Invoice.Notes == "" && data.RegistrationLines.Count == 0)
+        if (data.Invoice.Notes == "")
             return;
         container.Column(footer =>
         {
             footer.Spacing(2);
-            if (data.Invoice.Notes != "")
-                footer.Item().Text($"Notes: {data.Invoice.Notes}");
-            foreach (var registration in data.RegistrationLines)
-                footer.Item().Text(registration);
+            footer.Item().Text($"Notes: {data.Invoice.Notes}");
         });
     }
 
-    /// <summary>Subtotal and per-tax rows of the totals block, aligned to the line table's last two columns.</summary>
-    private static void TotalsSummaryRows(TableDescriptor table, InvoiceDocumentData data, string? labelColor = null)
+    /// <summary>Subtotal and per-tax rows of the totals block, aligned to the line table's last two columns.
+    /// cellPadding matches the line rows' horizontal padding so the right edges line up.</summary>
+    private static void TotalsSummaryRows(TableDescriptor table, InvoiceDocumentData data, string? labelColor = null, float cellPadding = 0)
     {
         void Row(string label, decimal amount)
         {
             table.Cell();
             table.Cell();
-            var span = table.Cell().AlignRight().Text(label);
+            var span = table.Cell().PaddingHorizontal(cellPadding).AlignRight().Text(label);
             if (labelColor is not null)
                 span.FontColor(labelColor);
-            table.Cell().AlignRight().Text(Money(amount));
+            table.Cell().PaddingHorizontal(cellPadding).AlignRight().Text(Money(amount));
         }
 
         Row("Subtotal", data.Totals.Subtotal);
@@ -234,19 +240,19 @@ public static class InvoiceReport
                     var background = index % 2 == 1 ? Colors.Grey.Lighten5 : Colors.White;
                     if (line.Kind == LineKind.Note)
                     {
-                        AppendNoteRow(table, computed, background);
+                        AppendNoteRow(table, computed, background, cellPadding: 5);
                         continue;
                     }
 
                     if (line.Kind == LineKind.Subtotal)
                     {
-                        AppendSubtotalRow(table, computed, background);
+                        AppendSubtotalRow(table, computed, background, cellPadding: 5);
                         continue;
                     }
 
                     if (line.Level > 0)
                     {
-                        AppendChildRow(table, computed, background);
+                        AppendChildRow(table, computed, background, cellPadding: 5);
                         continue;
                     }
 
@@ -262,10 +268,10 @@ public static class InvoiceReport
             column.Item().PaddingTop(14).Table(table =>
             {
                 LineTableColumns(table);
-                TotalsSummaryRows(table, data);
+                TotalsSummaryRows(table, data, cellPadding: 5);
                 table.Cell(); table.Cell();
-                table.Cell().PaddingTop(6).Background(Colors.Grey.Lighten2).Padding(8).AlignRight().Text("Total").Bold().FontSize(12);
-                table.Cell().PaddingTop(6).Background(Colors.Grey.Lighten2).Padding(8).AlignRight().Text(Money(data.Totals.GrandTotal)).Bold().FontSize(12);
+                table.Cell().PaddingTop(6).Background(Colors.Grey.Lighten2).PaddingVertical(8).PaddingHorizontal(5).AlignRight().Text("Total").Bold().FontSize(12);
+                table.Cell().PaddingTop(6).Background(Colors.Grey.Lighten2).PaddingVertical(8).PaddingHorizontal(5).AlignRight().Text(Money(data.Totals.GrandTotal)).Bold().FontSize(12);
             });
 
             FooterNotes(column.Item().PaddingTop(14), data);
@@ -370,14 +376,12 @@ public static class InvoiceReport
         });
     }
 
-    /// <summary>Centered footer text of the Elegant Boutique theme; public so tests can
-    /// assert the per-tax registration lines appear (PDF text itself is not parseable).</summary>
+    /// <summary>Centered closing text of the Elegant Boutique theme; registrations are in the page footer.</summary>
     public static IReadOnlyList<string> ElegantBoutiqueFooterLines(InvoiceDocumentData data)
     {
         var lines = new List<string>();
         if (data.Invoice.Notes != "")
             lines.Add(data.Invoice.Notes);
-        lines.AddRange(data.RegistrationLines);
         lines.Add("Thank you for your business.");
         return lines;
     }
@@ -435,19 +439,19 @@ public static class InvoiceReport
                     var background = index % 2 == 1 ? Colors.Grey.Lighten4 : Colors.White;
                     if (line.Kind == LineKind.Note)
                     {
-                        AppendNoteRow(table, computed, background);
+                        AppendNoteRow(table, computed, background, cellPadding: 6);
                         continue;
                     }
 
                     if (line.Kind == LineKind.Subtotal)
                     {
-                        AppendSubtotalRow(table, computed, background);
+                        AppendSubtotalRow(table, computed, background, cellPadding: 6);
                         continue;
                     }
 
                     if (line.Level > 0)
                     {
-                        AppendChildRow(table, computed, background);
+                        AppendChildRow(table, computed, background, cellPadding: 6);
                         continue;
                     }
 
@@ -463,11 +467,11 @@ public static class InvoiceReport
             column.Item().PaddingTop(14).Table(table =>
             {
                 LineTableColumns(table);
-                TotalsSummaryRows(table, data);
+                TotalsSummaryRows(table, data, cellPadding: 6);
                 table.Cell(); table.Cell();
-                table.Cell().PaddingTop(8).Background(Colors.Grey.Darken4).Padding(12).AlignRight()
+                table.Cell().PaddingTop(8).Background(Colors.Grey.Darken4).PaddingVertical(12).PaddingHorizontal(6).AlignRight()
                     .Text("Total").Bold().FontSize(13).FontColor(Colors.White);
-                table.Cell().PaddingTop(8).Background(Colors.Grey.Darken4).Padding(12).AlignRight()
+                table.Cell().PaddingTop(8).Background(Colors.Grey.Darken4).PaddingVertical(12).PaddingHorizontal(6).AlignRight()
                     .Text(Money(data.Totals.GrandTotal)).Bold().FontSize(13).FontColor(Colors.Amber.Accent2);
             });
 
@@ -523,19 +527,19 @@ public static class InvoiceReport
                     var line = computed.Line;
                     if (line.Kind == LineKind.Note)
                     {
-                        AppendNoteRow(table, computed, bordered: true);
+                        AppendNoteRow(table, computed, bordered: true, cellPadding: 4);
                         continue;
                     }
 
                     if (line.Kind == LineKind.Subtotal)
                     {
-                        AppendSubtotalRow(table, computed, bordered: true);
+                        AppendSubtotalRow(table, computed, bordered: true, cellPadding: 4);
                         continue;
                     }
 
                     if (computed.Level > 0)
                     {
-                        AppendChildRow(table, computed, bordered: true);
+                        AppendChildRow(table, computed, bordered: true, cellPadding: 4);
                         continue;
                     }
 
@@ -551,10 +555,10 @@ public static class InvoiceReport
             column.Item().PaddingTop(10).Table(table =>
             {
                 LineTableColumns(table);
-                TotalsSummaryRows(table, data);
+                TotalsSummaryRows(table, data, cellPadding: 4);
                 table.Cell(); table.Cell();
-                table.Cell().PaddingTop(2).AlignRight().Text("Total").Bold().FontSize(11);
-                table.Cell().PaddingTop(2).AlignRight().Text(Money(data.Totals.GrandTotal)).Bold().FontSize(11);
+                table.Cell().PaddingTop(2).PaddingHorizontal(4).AlignRight().Text("Total").Bold().FontSize(11);
+                table.Cell().PaddingTop(2).PaddingHorizontal(4).AlignRight().Text(Money(data.Totals.GrandTotal)).Bold().FontSize(11);
             });
 
             column.Item().PaddingTop(12).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(6).Column(footer =>
@@ -563,20 +567,18 @@ public static class InvoiceReport
                     footer.Item().Text($"Payment terms: {data.PaymentTermsText}");
                 if (data.Invoice.Notes != "")
                     footer.Item().Text($"Notes: {data.Invoice.Notes}");
-                foreach (var registration in data.RegistrationLines)
-                    footer.Item().Text(registration);
             });
         });
     }
 
     /// <summary>Child line row: indented description plus qty — the rate is represented by the summary line, the amount rolls into it, so no price or total.</summary>
-    private static void AppendChildRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false)
+    private static void AppendChildRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false, float cellPadding = 0)
     {
         var line = computed.Line;
         IContainer Cell()
         {
             var c = bordered ? table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2) : table.Cell();
-            return background is { } bg ? c.Background(bg) : c;
+            return (background is { } bg ? c.Background(bg) : c).PaddingHorizontal(cellPadding);
         }
 
         Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
@@ -587,13 +589,13 @@ public static class InvoiceReport
     }
 
     /// <summary>Note row: an italic grey comment — no qty, rate or total.</summary>
-    private static void AppendNoteRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false)
+    private static void AppendNoteRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false, float cellPadding = 0)
     {
         var line = computed.Line;
         IContainer Cell()
         {
             var c = bordered ? table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2) : table.Cell();
-            return background is { } bg ? c.Background(bg) : c;
+            return (background is { } bg ? c.Background(bg) : c).PaddingHorizontal(cellPadding);
         }
 
         Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
@@ -604,13 +606,13 @@ public static class InvoiceReport
     }
 
     /// <summary>Subtotal row: running total of the main lines above, drawn with an overline (top border).</summary>
-    private static void AppendSubtotalRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false)
+    private static void AppendSubtotalRow(TableDescriptor table, ComputedLine computed, Color? background = null, bool bordered = false, float cellPadding = 0)
     {
         var line = computed.Line;
         IContainer Cell()
         {
             var c = bordered ? table.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2) : table.Cell();
-            return background is { } bg ? c.Background(bg) : c;
+            return (background is { } bg ? c.Background(bg) : c).PaddingHorizontal(cellPadding);
         }
 
         Cell();

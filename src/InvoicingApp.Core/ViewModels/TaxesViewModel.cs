@@ -17,6 +17,9 @@ public partial class TaxesViewModel : ObservableObject
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial string Rate { get; set; } = "";
     [ObservableProperty] public partial string Registration { get; set; } = "";
+    /// <summary>Footer label for the registration number; blank means the tax name.</summary>
+    [ObservableProperty] public partial string RegistrationLabel { get; set; } = "";
+    [ObservableProperty] public partial bool AlwaysShowOnInvoice { get; set; }
     [ObservableProperty] public partial string Provinces { get; set; } = "";
     [ObservableProperty] public partial string? StatusMessage { get; set; }
 
@@ -37,7 +40,8 @@ public partial class TaxesViewModel : ObservableObject
     {
         if (value is null)
         {
-            Name = Rate = Registration = Provinces = "";
+            Name = Rate = Registration = RegistrationLabel = Provinces = "";
+            AlwaysShowOnInvoice = false;
             return;
         }
 
@@ -45,6 +49,9 @@ public partial class TaxesViewModel : ObservableObject
         // Users enter tax rates as percents (13), the model stores fractions (0.13).
         Rate = (value.Rate * 100).ToString("0.###", CultureInfo.InvariantCulture);
         Registration = value.Registration;
+        // The box defaults to the tax name when no custom label is stored.
+        RegistrationLabel = value.RegistrationLabel != "" ? value.RegistrationLabel : value.Name;
+        AlwaysShowOnInvoice = value.AlwaysShowOnInvoice;
         Provinces = value.Provinces;
     }
 
@@ -73,11 +80,17 @@ public partial class TaxesViewModel : ObservableObject
             return;
         }
 
+        var label = RegistrationLabel.Trim();
+        // Storing the name itself would freeze the label when the tax is later renamed.
+        if (label == Name.Trim()) label = "";
+
         var tax = new TaxDefinition
         {
             Name = Name.Trim(),
             Rate = rate / 100m,
             Registration = Registration.Trim(),
+            RegistrationLabel = label,
+            AlwaysShowOnInvoice = AlwaysShowOnInvoice,
             Provinces = string.Join(",", Provinces.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)),
         };
 

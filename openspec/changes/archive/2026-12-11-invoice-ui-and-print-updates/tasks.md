@@ -17,7 +17,7 @@
 
 ## 4. Integration check
 
-- [ ] 4.1 Full test suite passes except the 3 known pre-existing failures (CustomerListViewModelTests.SelectingCustomer_PopulatesEditFieldsAndChecks, ReportsViewModelTests.Ctor_SelectsFirstReportAndRunsIt, ReportFrameworkTests.WriteExcel_WritesTitleHeadersMoneyAndBoldTotals); publish Debug to builds/Debug and manually check both screens and a Modern Accent + Elegant Boutique PDF.
+- [x] 4.1 Full test suite passes except the 3 known pre-existing failures (CustomerListViewModelTests.SelectingCustomer_PopulatesEditFieldsAndChecks, ReportsViewModelTests.Ctor_SelectsFirstReportAndRunsIt, ReportFrameworkTests.WriteExcel_WritesTitleHeadersMoneyAndBoldTotals); publish Debug to builds/Debug and manually check both screens and a Modern Accent + Elegant Boutique PDF.
 
 ## Workflow follow-up
 

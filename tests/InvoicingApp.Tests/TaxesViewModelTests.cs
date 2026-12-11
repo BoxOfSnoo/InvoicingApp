@@ -143,4 +143,57 @@ public class TaxesViewModelTests
 
         Assert.Equal("AB, BC", vm.Provinces);
     }
+
+    [Fact]
+    public void SelectingTax_PopulatesRegistrationLabelAndAlwaysShow()
+    {
+        var (vm, repo) = Create();
+        repo.Add(new TaxDefinition { Name = "HST", Rate = 0.13m, RegistrationLabel = "GST/HST", AlwaysShowOnInvoice = true });
+
+        vm.SelectedTax = repo.GetAll().Single();
+
+        Assert.Equal("GST/HST", vm.RegistrationLabel);
+        Assert.True(vm.AlwaysShowOnInvoice);
+    }
+
+    [Fact]
+    public void SelectingTax_BlankLabel_DefaultsToTaxName()
+    {
+        var (vm, repo) = Create();
+        repo.Add(new TaxDefinition { Name = "HST", Rate = 0.13m });
+
+        vm.SelectedTax = repo.GetAll().Single();
+
+        Assert.Equal("HST", vm.RegistrationLabel);
+    }
+
+    [Fact]
+    public void Save_CustomLabel_StoredWithAlwaysShow()
+    {
+        var (vm, repo) = Create();
+        vm.Name = "HST";
+        vm.Rate = "13";
+        vm.Registration = "RT0001";
+        vm.RegistrationLabel = "GST/HST";
+        vm.AlwaysShowOnInvoice = true;
+
+        vm.SaveCommand.Execute(null);
+
+        var tax = Assert.Single(repo.GetAll());
+        Assert.Equal("GST/HST", tax.RegistrationLabel);
+        Assert.True(tax.AlwaysShowOnInvoice);
+    }
+
+    [Fact]
+    public void Save_LabelEqualToName_StoredBlankSoRenamesFollow()
+    {
+        var (vm, repo) = Create();
+        vm.Name = "HST";
+        vm.Rate = "13";
+        vm.RegistrationLabel = " HST ";
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.Equal("", Assert.Single(repo.GetAll()).RegistrationLabel);
+    }
 }

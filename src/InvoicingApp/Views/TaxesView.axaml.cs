@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using InvoicingApp.Core.ViewModels;
 
 namespace InvoicingApp.Views;
 
@@ -14,6 +16,12 @@ public partial class TaxesView : UserControl
             if (filtered != box.Text)
                 box.Text = filtered;
         };
+    }
+
+    private void OnNewTaxBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is TaxesViewModel vm)
+            vm.NewCommand.Execute(null);
     }
 
     private static string FilterNumeric(string text)
