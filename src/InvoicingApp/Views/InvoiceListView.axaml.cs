@@ -95,10 +95,75 @@ public partial class InvoiceListView : UserControl
             vm.AddLineCommand.Execute(null);
     }
 
-    private void OnNewInvoiceBarPressed(object? sender, PointerPressedEventArgs e)
+    private async void OnNewInvoiceBarPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is InvoiceListViewModel vm)
-            vm.NewCommand.Execute(null);
+        if (DataContext is not InvoiceListViewModel vm) return;
+        if (vm.IsDirty)
+        {
+            var result = await PromptUnsavedAsync("Invoice has unsaved edits.");
+            if (result == ConfirmResult.Cancelled) return;
+            if (result == ConfirmResult.Confirmed && !vm.TrySave()) return;
+        }
+        vm.NewCommand.Execute(null);
+    }
+
+    // --- Unsaved-edits guards. The view owns the prompt because it must run
+    // BEFORE the VM selection changes; two-way binding would move first. ---
+    private bool _suppressGuard;
+
+    private async void OnInvoiceListSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox list || DataContext is not InvoiceListViewModel vm) return;
+        if (_suppressGuard) return;
+        var pending = (Invoice?)list.SelectedItem;
+        if (!vm.IsDirty || ReferenceEquals(pending, vm.SelectedInvoice))
+        {
+            vm.SelectedInvoice = pending;
+            return;
+        }
+        // Revert the visual pick while we ask; OneWay binding re-applies it on save/discard.
+        SetListSelection(list, vm.SelectedInvoice);
+        var result = await PromptUnsavedAsync("Invoice has unsaved edits.");
+        if (result == ConfirmResult.Cancelled) return;
+        if (result == ConfirmResult.Confirmed && !vm.TrySave()) return;
+        _suppressGuard = true;
+        vm.SelectedInvoice = pending;
+        _suppressGuard = false;
+    }
+
+    private void SetListSelection(ListBox list, Invoice? current)
+    {
+        _suppressGuard = true;
+        list.SelectedItem = current;
+        _suppressGuard = false;
+    }
+
+    private async System.Threading.Tasks.Task<ConfirmResult> PromptUnsavedAsync(string message)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return ConfirmResult.Cancelled;
+        var dialog = new ConfirmDialog { DataContext = new ConfirmDialogViewModel(message, ConfirmKind.SaveDiscardCancel) };
+        return await dialog.ShowDialog<ConfirmResult>(owner);
+    }
+
+    private async System.Threading.Tasks.Task<bool> ConfirmAsync(string message)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return false;
+        var dialog = new ConfirmDialog { DataContext = new ConfirmDialogViewModel(message, ConfirmKind.Confirm) };
+        return await dialog.ShowDialog<ConfirmResult>(owner) == ConfirmResult.Confirmed;
+    }
+
+    private async void OnDeleteInvoice(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InvoiceListViewModel vm) return;
+        if (!await ConfirmAsync("Delete this draft invoice? This cannot be undone.")) return;
+        vm.DeleteCommand.Execute(null);
+    }
+
+    private async void OnMarkPaid(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InvoiceListViewModel vm) return;
+        if (!await ConfirmAsync("Mark this invoice as paid?")) return;
+        vm.MarkPaidCommand.Execute(null);
     }
 
     private void SetAddSectionsVisible(bool visible)

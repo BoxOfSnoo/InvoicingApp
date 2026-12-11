@@ -66,6 +66,11 @@ public partial class CustomerListViewModel : ObservableObject
 
     private bool _loadingCustomer;
 
+    private bool _dirty;
+
+    /// <summary>Views prompt Save/Discard/Cancel before leaving; cleared on load and save.</summary>
+    public bool IsDirty => _dirty;
+
     /// <summary>Rate of the loaded customer before formatting, so saving an untouched box does not
     /// round a stored rate that has more decimals than the currency display shows.</summary>
     private decimal? _loadedRate;
@@ -90,7 +95,12 @@ public partial class CustomerListViewModel : ObservableObject
     {
         TaxChecks.Clear();
         foreach (var tax in _taxRepository.GetAll())
-            TaxChecks.Add(new TaxCheckItem(tax, isChecked: false));
+        {
+            var check = new TaxCheckItem(tax, isChecked: false);
+            // User clicks on a tax checkbox are edits; the loading paths set IsChecked with the flag up.
+            check.PropertyChanged += (_, _) => { if (!_loadingCustomer) _dirty = true; };
+            TaxChecks.Add(check);
+        }
     }
 
     partial void OnSelectedCustomerChanged(Customer? value)
@@ -125,16 +135,28 @@ public partial class CustomerListViewModel : ObservableObject
         }
 
         _loadingCustomer = false;
+        _dirty = false;
         OnPropertyChanged(nameof(IsSaved));
     }
 
     /// <summary>False while the form holds an unsaved new customer; delete needs a persisted row.</summary>
     public bool IsSaved => SelectedCustomer is not null;
 
+    partial void OnNameChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnAddressChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnEmailChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnHourlyRateChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnPaymentTermsChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnIsActiveChanged(bool value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnRoundingIncrementChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+    partial void OnRoundingDirectionChanged(string value) { if (!_loadingCustomer) _dirty = true; }
+
     partial void OnProvinceChanged(string value)
     {
+        if (_loadingCustomer) return;
+        _dirty = true;
         // Entering a province auto-checks the taxes that list it; manual edits to the checkboxes are kept afterwards.
-        if (_loadingCustomer || string.IsNullOrWhiteSpace(value)) return;
+        if (string.IsNullOrWhiteSpace(value)) return;
         var province = value.Trim();
         foreach (var check in TaxChecks)
         {
@@ -148,16 +170,17 @@ public partial class CustomerListViewModel : ObservableObject
     [RelayCommand]
     private void New() => SelectedCustomer = null;
 
-    [RelayCommand]
-    private void Save()
+    /// <summary>Persists the editor; false = validation failure (StatusMessage says
+    /// why), true = saved and editor state clean.</summary>
+    public bool TrySave()
     {
         if (string.IsNullOrWhiteSpace(Name))
         {
             StatusMessage = "Name is required.";
-            return;
+            return false;
         }
 
-        if (!TryRate(HourlyRate, "Hourly rate", out var hourly)) return;
+        if (!TryRate(HourlyRate, "Hourly rate", out var hourly)) return false;
 
         // The box shows 2 decimals; an untouched box must not round a rate stored with more.
         if (_loadedRate is { } loaded && HourlyRate == CurrencyText.Format(loaded)) hourly = loaded;
@@ -188,9 +211,14 @@ public partial class CustomerListViewModel : ObservableObject
             StatusMessage = "Customer added.";
         }
 
+        _dirty = false;
         Load();
         SelectedCustomer = Customers.FirstOrDefault(c => c.Id == customer.Id);
+        return true;
     }
+
+    [RelayCommand]
+    private void Save() => TrySave();
 
     [RelayCommand]
     private void Delete()

@@ -91,71 +91,109 @@ public partial class InvoiceListViewModel : ObservableObject
     /// another page), keeping the currently selected customer selected.</summary>
     public void RefreshCustomers()
     {
-        var selectedId = SelectedCustomer?.Id;
-        LoadCustomers();
-        if (selectedId is int id)
-            SelectedCustomer = Customers.FirstOrDefault(c => c.Id == id)
-                ?? _customerRepository.Get(id);
+        // Re-resolving the selection must not read as a user edit.
+        _loadingEditor = true;
+        try
+        {
+            var selectedId = SelectedCustomer?.Id;
+            LoadCustomers();
+            if (selectedId is int id)
+                SelectedCustomer = Customers.FirstOrDefault(c => c.Id == id)
+                    ?? _customerRepository.Get(id);
+        }
+        finally { _loadingEditor = false; }
     }
 
     partial void OnSelectedInvoiceChanged(Invoice? value)
     {
-        foreach (var line in Lines)
-            line.PropertyChanged -= OnLineChanged;
-        Lines.Clear();
+        _loadingEditor = true;
+        try
+        {
+            foreach (var line in Lines)
+                line.PropertyChanged -= OnLineChanged;
+            Lines.Clear();
 
-        if (value is null)
-        {
-            // Customers may have changed on another page since startup.
-            LoadCustomers();
-            // Deselection switches the editor to new-draft mode.
-            SelectedCustomer = null;
-            InvoiceDate = DateTime.Today;
-            Notes = "";
-            NumberText = "";
-            OnPropertyChanged(nameof(SelectedCustomer));
-        }
-        else
-        {
-            InvoiceDate = value.InvoiceDate.ToDateTime(TimeOnly.MinValue);
-            Notes = value.Notes;
-            NumberText = value.Number?.Trim() ?? "";
-            // Populate the editor lines BEFORE LoadCustomers/SelectedCustomer: both reset
-            // SelectedCustomer, which recomputes totals and syncs the draft's lines from the
-            // editor collection. Syncing before population would swap in the previously
-            // selected draft's lines (LoadCustomers clears the ComboBox, whose binding
-            // pushes null here — same hazard the SelectedCustomer assignment has).
-            foreach (var line in value.Lines)
+            if (value is null)
             {
-                Lines.Add(line);
-                line.PropertyChanged += OnLineChanged;
+                // Customers may have changed on another page since startup.
+                LoadCustomers();
+                // Deselection switches the editor to new-draft mode.
+                SelectedCustomer = null;
+                InvoiceDate = DateTime.Today;
+                Notes = "";
+                NumberText = "";
+                OnPropertyChanged(nameof(SelectedCustomer));
             }
-            LoadCustomers();
-            // Drafts may reference a deactivated customer: fall back to the full lookup so
-            // the editor still resolves, saves and previews that customer's taxes.
-            SelectedCustomer = Customers.FirstOrDefault(c => c.Id == value.CustomerId)
-                ?? _customerRepository.Get(value.CustomerId);
-        }
+            else
+            {
+                InvoiceDate = value.InvoiceDate.ToDateTime(TimeOnly.MinValue);
+                Notes = value.Notes;
+                NumberText = value.Number?.Trim() ?? "";
+                // Populate the editor lines BEFORE LoadCustomers/SelectedCustomer: both reset
+                // SelectedCustomer, which recomputes totals and syncs the draft's lines from the
+                // editor collection. Syncing before population would swap in the previously
+                // selected draft's lines (LoadCustomers clears the ComboBox, whose binding
+                // pushes null here — same hazard the SelectedCustomer assignment has).
+                foreach (var line in value.Lines)
+                {
+                    Lines.Add(line);
+                    line.PropertyChanged += OnLineChanged;
+                }
+                LoadCustomers();
+                // Drafts may reference a deactivated customer: fall back to the full lookup so
+                // the editor still resolves, saves and previews that customer's taxes.
+                SelectedCustomer = Customers.FirstOrDefault(c => c.Id == value.CustomerId)
+                    ?? _customerRepository.Get(value.CustomerId);
+            }
 
-        OnPropertyChanged(nameof(IsDraft));
-        OnPropertyChanged(nameof(IsSaved));
-        OnPropertyChanged(nameof(IsSavedDraft));
-        OnPropertyChanged(nameof(CanReopen));
-        OnPropertyChanged(nameof(StatusText));
-        OnPropertyChanged(nameof(BusinessName));
-        SuggestedNumber = IsDraft ? _invoiceRepository.SuggestedInvoiceNumber() : "";
+            OnPropertyChanged(nameof(IsDraft));
+            OnPropertyChanged(nameof(IsSaved));
+            OnPropertyChanged(nameof(IsSavedDraft));
+            OnPropertyChanged(nameof(CanReopen));
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(BusinessName));
+            SuggestedNumber = IsDraft ? _invoiceRepository.SuggestedInvoiceNumber() : "";
+            RecomputeTotals();
+        }
+        finally
+        {
+            _loadingEditor = false;
+            _dirty = false;
+        }
+    }
+
+    partial void OnSelectedCustomerChanged(Customer? value)
+    {
+        if (!_loadingEditor) _dirty = true;
         RecomputeTotals();
     }
 
-    partial void OnSelectedCustomerChanged(Customer? value) => RecomputeTotals();
+    partial void OnNumberTextChanged(string value)
+    {
+        if (!_loadingEditor) _dirty = true;
+    }
+
+    partial void OnNotesChanged(string value)
+    {
+        if (!_loadingEditor) _dirty = true;
+    }
 
     private void OnLineChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_hierarchyBusy) return;
+        _dirty = true;
         RecomputeTotals();
     }
 
     private bool _hierarchyBusy;
+
+    /// <summary>Suppresses dirty tracking while the editor loads an invoice's fields.</summary>
+    private bool _loadingEditor;
+    private bool _dirty;
+
+    /// <summary>The editor holds unsaved edits; views prompt Save/Discard/Cancel before
+    /// leaving (selection, module switch, app close). Cleared on load and on save.</summary>
+    public bool IsDirty => _dirty;
 
     private void RecomputeTotals()
     {
@@ -181,19 +219,25 @@ public partial class InvoiceListViewModel : ObservableObject
     // The picker can be cleared; an undated invoice falls back to today instead.
     partial void OnInvoiceDateChanged(DateTime? value)
     {
-        if (value is null) InvoiceDate = DateTime.Today;
+        if (value is null)
+        {
+            InvoiceDate = DateTime.Today;
+            return;
+        }
+        if (!_loadingEditor) _dirty = true;
     }
 
     [RelayCommand]
     private void New() => SelectedInvoice = null;
 
-    [RelayCommand]
-    private void Save()
+    /// <summary>Persists the editor; false = validation or repository refusal
+    /// (StatusMessage says why), true = saved and editor state clean.</summary>
+    public bool TrySave()
     {
         if (SelectedCustomer is null)
         {
             StatusMessage = "Choose a customer.";
-            return;
+            return false;
         }
 
         var date = TryGetDate();
@@ -206,7 +250,7 @@ public partial class InvoiceListViewModel : ObservableObject
             if (!IsDraft)
             {
                 StatusMessage = "Finalized and paid invoices cannot be edited.";
-                return;
+                return false;
             }
 
             invoice.CustomerId = SelectedCustomer.Id;
@@ -220,10 +264,14 @@ public partial class InvoiceListViewModel : ObservableObject
             catch (InvalidOperationException ex)
             {
                 StatusMessage = ex.Message;
-                return;
+                return false;
             }
 
+            _dirty = false;
             StatusMessage = "Invoice saved.";
+            Load();
+            SelectedInvoice = Invoices.FirstOrDefault(i => i.Id == invoice.Id);
+            return true;
         }
         else
         {
@@ -236,15 +284,16 @@ public partial class InvoiceListViewModel : ObservableObject
                 Lines = Lines.ToList(),
             };
             _invoiceRepository.Add(draft);
+            _dirty = false;
             StatusMessage = "Draft invoice created.";
             Load();
             SelectedInvoice = Invoices.FirstOrDefault(i => i.Id == draft.Id);
-            return;
+            return true;
         }
-
-        Load();
-        SelectedInvoice = Invoices.FirstOrDefault(i => i.Id == invoice.Id);
     }
+
+    [RelayCommand]
+    private void Save() => TrySave();
 
     [RelayCommand]
     private void AddLine()
@@ -253,6 +302,7 @@ public partial class InvoiceListViewModel : ObservableObject
         var line = new InvoiceLine { UnitPrice = SelectedCustomer?.HourlyRate ?? 0m };
         line.PropertyChanged += OnLineChanged;
         Lines.Add(line);
+        _dirty = true;
         RecomputeTotals();
     }
 
@@ -264,6 +314,7 @@ public partial class InvoiceListViewModel : ObservableObject
         var line = new InvoiceLine { Kind = LineKind.Note };
         line.PropertyChanged += OnLineChanged;
         Lines.Add(line);
+        _dirty = true;
         RecomputeTotals();
     }
 
@@ -275,6 +326,7 @@ public partial class InvoiceListViewModel : ObservableObject
         var line = new InvoiceLine { Kind = LineKind.Subtotal, Description = "Subtotal" };
         line.PropertyChanged += OnLineChanged;
         Lines.Add(line);
+        _dirty = true;
         RecomputeTotals();
     }
 
@@ -363,6 +415,7 @@ public partial class InvoiceListViewModel : ObservableObject
         for (var i = 0; i < block.Count; i++)
             block[i].Level = eff[start + i] + (level - eff[start]); // children keep their relative depth
         for (var i = 0; i < block.Count; i++) Lines.Insert(insert + i, block[i]);
+        _dirty = true;
         RecomputeTotals();
     }
 
@@ -394,6 +447,7 @@ public partial class InvoiceListViewModel : ObservableObject
         if (!IsDraft) return;
         line.PropertyChanged -= OnLineChanged;
         Lines.Remove(line);
+        _dirty = true;
         RecomputeTotals();
     }
 
@@ -407,6 +461,7 @@ public partial class InvoiceListViewModel : ObservableObject
             Lines.Add(line);
         }
 
+        _dirty = true;
         RecomputeTotals();
         StatusMessage = $"Imported {imported.Count} lines. Save the invoice to persist them.";
     }

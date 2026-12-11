@@ -953,4 +953,144 @@ public class InvoiceListViewModelTests
 
         Assert.Equal(orderBefore, vm.Lines);
     }
+
+    [Fact]
+    public void FieldEdits_MarkInvoiceDirty()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+        Assert.False(vm.IsDirty); // load leaves the editor clean
+
+        vm.Notes = "edited";
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice; // reload clears
+        Assert.False(vm.IsDirty);
+
+        vm.NumberText = "00042";
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        Assert.False(vm.IsDirty);
+
+        vm.InvoiceDate = new DateTime(2026, 1, 1);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void SelectingCustomer_MarksInvoiceDirty()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        var other = AddCustomer(customers, "Beta");
+        customers.Add(other);
+        vm.SelectedInvoice = invoice;
+
+        vm.SelectedCustomer = vm.Customers.First(c => c.Id == other.Id);
+
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void LineEdits_MarkInvoiceDirty()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        vm.AddLineCommand.Execute(null);
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.Lines[0].Quantity = 2;
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.AddNoteCommand.Execute(null);
+        vm.AddSubtotalCommand.Execute(null);
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.RemoveLineCommand.Execute(vm.Lines[0]);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void MoveLine_AndImport_MarkInvoiceDirty()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.MoveLine(vm.Lines[1], 0);
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.AddImportedLines([new InvoiceLine { Quantity = 1, UnitPrice = 10m }]);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void PromoteDemote_MarkInvoiceDirty()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+        vm.AddLineCommand.Execute(null);
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Quantity = 1; // make line 0 a summary owner for demote
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.DemoteLineCommand.Execute(vm.Lines[1]);
+        Assert.True(vm.IsDirty);
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoice;
+        vm.PromoteLineCommand.Execute(vm.Lines[1]);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void Save_ClearsDirtyAndReloadingKeepsItClean()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        vm.Notes = "saved note";
+        Assert.True(vm.IsDirty);
+
+        vm.SaveCommand.Execute(null);
+
+        Assert.False(vm.IsDirty);
+        Assert.Equal("saved note", invoices.Get(invoice.Id).Notes);
+    }
+
+    [Fact]
+    public void TrySave_ReturnsTrueAndFalseWithMessage()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        vm.SelectedInvoice = invoice;
+
+        vm.Notes = "note";
+        Assert.True(vm.TrySave());
+        Assert.False(vm.IsDirty);
+
+        vm.SelectedInvoice = null; // new draft, no customer chosen yet
+        Assert.False(vm.TrySave());
+        Assert.Equal("Choose a customer.", vm.StatusMessage);
+    }
 }

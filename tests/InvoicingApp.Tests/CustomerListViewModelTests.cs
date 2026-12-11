@@ -328,4 +328,88 @@ public class CustomerListViewModelTests
         Assert.Equal("ON", vm.Province);
         Assert.True(vm.TaxChecks.Single(t => t.Tax.Id == hstId).IsChecked); // guard: load does not re-trigger auto-check
     }
+
+    [Fact]
+    public void FieldEdits_MarkCustomerDirty()
+    {
+        var (vm, _, _, _, _, _) = Create();
+        vm.Name = "Acme";
+        vm.HourlyRate = "85";
+        vm.SaveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+
+        vm.Name = "Acme II";
+        Assert.True(vm.IsDirty);
+        vm.Address = "1 Main St";
+        vm.Email = "ap@acme.test";
+        vm.HourlyRate = "90";
+        vm.PaymentTerms = "Net 45";
+        vm.Province = "ON";
+        vm.IsActive = false;
+        vm.RoundingIncrement = "30 minutes";
+        vm.RoundingDirection = "Nearest";
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void TaxCheckToggle_MarksCustomerDirty()
+    {
+        var (vm, _, _, hstId, _, _) = Create();
+        vm.Name = "Acme";
+        vm.HourlyRate = "85";
+        vm.SaveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+
+        vm.TaxChecks.Single(t => t.Tax.Id == hstId).IsChecked = true;
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void Save_ClearsCustomerDirty()
+    {
+        var (vm, _, _, _, _, _) = Create();
+        vm.Name = "Acme";
+        vm.HourlyRate = "85";
+        vm.SaveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+
+        vm.Name = "Acme II";
+        vm.SaveCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+        Assert.Equal("Acme II", vm.Name); // reloaded from the saved record
+    }
+
+    [Fact]
+    public void NewCommand_ClearsDirty_NewCustomerEdits_MarkDirty()
+    {
+        var (vm, _, _, _, _, _) = Create();
+        vm.Name = "A";
+        vm.HourlyRate = "85";
+        vm.SaveCommand.Execute(null);
+        vm.Name = "A II";
+        Assert.True(vm.IsDirty);
+
+        vm.NewCommand.Execute(null);
+        Assert.False(vm.IsDirty);
+
+        vm.Name = "B";
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public void TrySave_ReturnsTrueAndFalseWithMessage()
+    {
+        var (vm, _, _, _, _, _) = Create();
+        vm.Name = "Acme";
+        vm.HourlyRate = "85";
+        Assert.True(vm.TrySave());
+        Assert.False(vm.IsDirty);
+
+        vm.NewCommand.Execute(null);
+        vm.Name = "B";
+        vm.HourlyRate = "not a number";
+        Assert.False(vm.TrySave());
+        Assert.Equal("Hourly rate must be a non-negative number.", vm.StatusMessage);
+        Assert.True(vm.IsDirty); // refused save leaves the edits in place
+    }
 }

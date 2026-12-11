@@ -24,6 +24,10 @@ public partial class MainWindowViewModel(
 
     [ObservableProperty] public partial NavItem? SelectedNavItem { get; set; }
 
+    /// <summary>The editors the window's unsaved-edits guards prompt about.</summary>
+    public InvoiceListViewModel Invoices => invoices;
+    public CustomerListViewModel Customers => customers;
+
     /// <summary>Window title carrying the open database path, so it is always visible.</summary>
     public string WindowTitle => $"InvoicingApp — {settings.DatabasePath}";
 
