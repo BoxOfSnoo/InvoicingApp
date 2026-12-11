@@ -703,4 +703,14 @@ public class InvoiceListViewModelTests
         Assert.Null(vm.PendingPaste);
         Assert.Empty(vm.Lines);
     }
+
+    [Fact]
+    public void ClearInvoiceDate_FallsBackToToday()
+    {
+        var (vm, _, _, _, _) = Create();
+
+        vm.InvoiceDate = null;
+
+        Assert.Equal(DateTime.Today, vm.InvoiceDate);
+    }
 }

@@ -95,6 +95,12 @@ public partial class InvoiceListView : UserControl
             vm.AddLineCommand.Execute(null);
     }
 
+    private void OnNewInvoiceBarPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is InvoiceListViewModel vm)
+            vm.NewCommand.Execute(null);
+    }
+
     private void SetAddSectionsVisible(bool visible)
     {
         AddHint.IsVisible = !visible;

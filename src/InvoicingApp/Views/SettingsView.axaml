@@ -6,7 +6,7 @@
              x:DataType="vm:SettingsViewModel">
   <TabControl Margin="8">
     <TabItem Header="Database">
-      <StackPanel Spacing="8" MaxWidth="480" HorizontalAlignment="Left">
+      <StackPanel Spacing="8" MaxWidth="640" HorizontalAlignment="Left">
         <TextBlock Text="Active database" FontWeight="Bold" Margin="0,8,0,0" />
         <TextBlock Text="{Binding DatabasePath}" TextWrapping="Wrap" Opacity="0.7" />
         <Button Content="Backup Database..." Click="OnBackupDatabase" HorizontalAlignment="Left" />
@@ -17,6 +17,11 @@
         <TextBlock Text="Recent databases" FontWeight="Bold" Margin="0,8,0,0" />
         <ListBox ItemsSource="{Binding RecentDatabases}" MaxHeight="120"
                  DoubleTapped="OnRecentDatabaseDoubleTapped">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem:not(:selected):pointerover /template/ ContentPresenter#PART_ContentPresenter">
+              <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListMediumBrush}" />
+            </Style>
+          </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="x:String">
               <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />

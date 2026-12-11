@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <PropertyGroup>
+    <Version>0.5.0</Version>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>
@@ -35,8 +36,8 @@
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
-  <!-- SkiaSharp ships 100MB of native pdbs that single-file publish leaves loose next to the exe. -->
-  <Target Name="StripPdbsFromPublish" AfterTargets="Publish">
+  <!-- SkiaSharp ships 100MB of native pdbs that single-file publish leaves loose next to the exe. Debug keeps them for debugging. -->
+  <Target Name="StripPdbsFromPublish" Condition="'$(Configuration)' == 'Release'" AfterTargets="Publish">
     <ItemGroup>
       <LoosePdb Include="$(PublishDir)*.pdb" />
     </ItemGroup>

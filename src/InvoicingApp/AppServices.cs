@@ -48,6 +48,7 @@ internal static class AppServices
             .AddSingleton<SettingsViewModel>(sp => new SettingsViewModel(
                 sp.GetRequiredService<ISettingsRepository>(), sp.GetRequiredService<ISolidtimeConnector>(), dbPath,
                 sp.GetRequiredService<DatabaseConfig>(), sp.GetRequiredService<SolidtimeOAuthService>()))
+            .AddSingleton<AboutViewModel>()
             .BuildServiceProvider();
     }
 

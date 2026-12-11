@@ -12,9 +12,16 @@
     <x:String x:Key="IconTrash">M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6</x:String>
   </UserControl.Resources>
   <Grid ColumnDefinitions="260,*">
-    <ListBox ItemsSource="{Binding Customers}"
-             SelectedItem="{Binding SelectedCustomer}"
-             Margin="8">
+    <DockPanel Grid.Column="0" Margin="8">
+      <!-- New-record bar: shaded rounded bar instead of a system button, matching the invoice screen. -->
+      <Border DockPanel.Dock="Top" Background="#14808080" BorderBrush="#1976D2" BorderThickness="2"
+              CornerRadius="6" Padding="0,6" Cursor="Hand"
+              PointerPressed="OnNewCustomerBarPressed">
+        <TextBlock Text="New Customer" FontWeight="SemiBold" HorizontalAlignment="Center" />
+      </Border>
+      <ListBox ItemsSource="{Binding Customers}"
+               SelectedItem="{Binding SelectedCustomer}"
+               Margin="0,10,0,0">
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="core:Customer">
           <StackPanel>
@@ -24,6 +31,7 @@
         </DataTemplate>
       </ListBox.ItemTemplate>
     </ListBox>
+    </DockPanel>
 
     <DockPanel Grid.Column="1" Margin="8">
       <!-- Toolbar anchored to the bottom edge; icons dim to gray while disabled. -->
@@ -51,7 +59,6 @@
 
       <ScrollViewer>
       <StackPanel Spacing="8">
-        <Button Content="New Customer" Command="{Binding NewCommand}" />
         <TextBlock Text="Name" />
         <TextBox Text="{Binding Name}" />
         <TextBlock Text="Address" />

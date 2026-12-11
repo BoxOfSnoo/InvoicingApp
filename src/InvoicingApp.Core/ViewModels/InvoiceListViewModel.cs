@@ -2,7 +2,6 @@ using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -23,7 +22,7 @@ public partial class InvoiceListViewModel : ObservableObject
 
     [ObservableProperty] public partial Invoice? SelectedInvoice { get; set; }
     [ObservableProperty] public partial Customer? SelectedCustomer { get; set; }
-    [ObservableProperty] public partial string DateText { get; set; } = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    [ObservableProperty] public partial DateTime? InvoiceDate { get; set; } = DateTime.Today;
     [ObservableProperty] public partial string Notes { get; set; } = "";
     [ObservableProperty] public partial string? StatusMessage { get; set; }
     [ObservableProperty] public partial InvoiceTotals? Totals { get; set; }
@@ -106,13 +105,13 @@ public partial class InvoiceListViewModel : ObservableObject
             LoadCustomers();
             // Deselection switches the editor to new-draft mode.
             SelectedCustomer = null;
-            DateText = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            InvoiceDate = DateTime.Today;
             Notes = "";
             OnPropertyChanged(nameof(SelectedCustomer));
         }
         else
         {
-            DateText = value.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            InvoiceDate = value.InvoiceDate.ToDateTime(TimeOnly.MinValue);
             Notes = value.Notes;
             // Populate the editor lines BEFORE LoadCustomers/SelectedCustomer: both reset
             // SelectedCustomer, which recomputes totals and syncs the draft's lines from the
@@ -169,12 +168,12 @@ public partial class InvoiceListViewModel : ObservableObject
                 SelectedCustomer, _taxRepository.GetAll());
     }
 
-    private bool TryGetDate(out DateOnly date)
+    private DateOnly TryGetDate() => DateOnly.FromDateTime(InvoiceDate ?? DateTime.Today);
+
+    // The picker can be cleared; an undated invoice falls back to today instead.
+    partial void OnInvoiceDateChanged(DateTime? value)
     {
-        if (DateOnly.TryParse(DateText, CultureInfo.InvariantCulture, out date))
-            return true;
-        StatusMessage = "Invoice date must be a valid date (e.g. 2026-11-27).";
-        return false;
+        if (value is null) InvoiceDate = DateTime.Today;
     }
 
     [RelayCommand]
@@ -189,7 +188,7 @@ public partial class InvoiceListViewModel : ObservableObject
             return;
         }
 
-        if (!TryGetDate(out var date)) return;
+        var date = TryGetDate();
 
         if (SelectedInvoice is { } invoice)
         {

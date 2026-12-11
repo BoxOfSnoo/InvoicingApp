@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using InvoicingApp.Core;
@@ -187,7 +188,11 @@ public static class InvoiceReport
         {
             column.Item().Background(Colors.Blue.Accent1).Padding(16).Row(band =>
             {
-                band.RelativeItem().Text(data.Profile.Name).FontSize(18).Bold().FontColor(Colors.White);
+                band.RelativeItem().Column(c =>
+                {
+                    c.Item().Text(data.Profile.Name).FontSize(18).Bold().FontColor(Colors.White);
+                    c.Item().Text(data.Profile.Address).FontSize(10).FontColor(Colors.White);
+                });
                 band.RelativeItem().AlignRight().Text($"Invoice {data.Invoice.Number ?? "(draft)"}")
                     .FontSize(16).FontColor(Colors.White);
             });
@@ -357,11 +362,24 @@ public static class InvoiceReport
 
             column.Item().PaddingTop(24).AlignCenter().Column(c =>
             {
-                if (data.Invoice.Notes != "")
-                    c.Item().Text(data.Invoice.Notes).FontColor(Colors.Grey.Darken1);
-                c.Item().Text("Thank you for your business.").FontColor(Colors.Grey.Darken2).FontSize(9);
+                foreach (var line in ElegantBoutiqueFooterLines(data))
+                    c.Item().Text(line).FontColor(line == "Thank you for your business."
+                        ? Colors.Grey.Darken2
+                        : Colors.Grey.Darken1).FontSize(line == "Thank you for your business." ? 9 : 10);
             });
         });
+    }
+
+    /// <summary>Centered footer text of the Elegant Boutique theme; public so tests can
+    /// assert the per-tax registration lines appear (PDF text itself is not parseable).</summary>
+    public static IReadOnlyList<string> ElegantBoutiqueFooterLines(InvoiceDocumentData data)
+    {
+        var lines = new List<string>();
+        if (data.Invoice.Notes != "")
+            lines.Add(data.Invoice.Notes);
+        lines.AddRange(data.RegistrationLines);
+        lines.Add("Thank you for your business.");
+        return lines;
     }
 
     // --- Theme 4: Bold Statement — dark band, big number, amber accents. ---

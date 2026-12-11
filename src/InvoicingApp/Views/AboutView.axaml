@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
+             x:Class="InvoicingApp.Views.AboutView"
+             x:DataType="vm:AboutViewModel">
+    <StackPanel Spacing="10" MaxWidth="480" HorizontalAlignment="Left">
+        <TextBlock Text="InvoicingApp" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Version}" />
+        <HyperlinkButton Content="github.com/BoxOfSnoo/InvoicingApp"
+                         NavigateUri="https://github.com/BoxOfSnoo/InvoicingApp" />
+    </StackPanel>
+</UserControl>

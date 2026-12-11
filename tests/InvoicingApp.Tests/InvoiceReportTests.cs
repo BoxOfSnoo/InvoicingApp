@@ -67,6 +67,27 @@ public class InvoiceReportTests : IDisposable
         Assert.True(new FileInfo(path).Length > 1000);
     }
 
+    [Fact]
+    public void ElegantBoutiqueFooter_IncludesRegistrationLinesAndThankYou()
+    {
+        var invoice = new Invoice
+        {
+            InvoiceDate = new DateOnly(2026, 11, 27),
+            Taxes = [new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }],
+            Lines = [new InvoiceLine { Description = "Work", Quantity = 1m, UnitPrice = 50m }],
+        };
+        var data = new InvoiceDocumentData(
+            new BusinessProfile { Name = "Test", Address = "" },
+            new Customer { Name = "Client" },
+            invoice,
+            InvoiceTotalsCalculator.Calculate(invoice.Lines, invoice.Taxes));
+
+        var lines = InvoiceReport.ElegantBoutiqueFooterLines(data);
+
+        Assert.Contains(lines, line => line.Contains("RT0001"));
+        Assert.Contains("Thank you for your business.", lines);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, true); } catch { /* best effort */ }
