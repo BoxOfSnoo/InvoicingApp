@@ -224,12 +224,25 @@ public class CustomerListViewModelTests
 
         Assert.Equal("Sel", vm.Name);
         Assert.Equal("sel@x.test", vm.Email);
-        Assert.Equal("42.5", vm.HourlyRate);
+        Assert.Equal(CurrencyText.Format(42.5m), vm.HourlyRate);
         Assert.Equal("Net 30", vm.PaymentTerms);
         Assert.False(vm.TaxChecks.Single(t => t.Tax.Id == hstId).IsChecked);
         Assert.True(vm.TaxChecks.Single(t => t.Tax.Id == gstId).IsChecked);
         Assert.True(vm.TaxChecks.Single(t => t.Tax.Id == pstId).IsChecked);
         Assert.False(vm.IsActive);
+    }
+
+    [Fact]
+    public void Save_UntouchedRate_KeepsStoredPrecision()
+    {
+        var (vm, repo, _, _, _, _) = Create();
+        var customer = new Customer { Name = "Precise", HourlyRate = 42.567m };
+        repo.Add(customer);
+        vm.SelectedCustomer = customer;
+
+        vm.SaveCommand.Execute(null);   // box shows 2 decimals; stored rate must not be rounded
+
+        Assert.Equal(42.567m, repo.GetAll().Single(c => c.Name == "Precise").HourlyRate);
     }
 
     [Fact]

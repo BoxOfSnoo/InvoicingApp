@@ -6,7 +6,7 @@ using InvoicingApp.Core;
 namespace InvoicingApp.Exports;
 
 /// <summary>Generic tabular writers shared by all reports. Money cells become numeric
-/// Excel cells (0.00 format) and N2 text in CSV.</summary>
+/// Excel cells with the locale currency format and plain numbers in CSV.</summary>
 public static class ReportFileWriters
 {
     public static void WriteExcel(ReportResult result, string path)
@@ -36,7 +36,7 @@ public static class ReportFileWriters
                 if (value is decimal money && result.Columns[c].IsMoney)
                 {
                     cell.Value = money;
-                    cell.Style.NumberFormat.Format = "0.00";
+                    cell.Style.NumberFormat.Format = CurrencyText.ExcelCurrencyFormat;
                     cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
                 }
                 else

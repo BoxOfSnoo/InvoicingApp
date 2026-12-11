@@ -9,6 +9,7 @@
              KeyDown="OnInvoiceViewKeyDown">
   <UserControl.Resources>
     <local:DecimalConverter x:Key="DecimalConverter" />
+    <local:CurrencyConverter x:Key="Currency" />
     <local:DateOnlyConverter x:Key="DateOnlyConverter" />
     <local:GeometryStringConverter x:Key="GeometryString" />
     <local:EnabledColorConverter x:Key="EnabledColor" />
@@ -184,12 +185,12 @@
                     <TextBox Grid.Column="5" Margin="4,0" Text="{Binding Quantity, Converter={StaticResource DecimalConverter}}" IsVisible="{Binding IsQtyEditable}" />
                     <TextBox Grid.Column="5" Margin="4,0" IsReadOnly="True" IsVisible="{Binding IsQtyDisplay}"
                              Text="{Binding DisplayQuantity, StringFormat='{}{0:N2}'}" />
-                    <TextBox Grid.Column="6" Text="{Binding UnitPrice, Converter={StaticResource DecimalConverter}}" IsVisible="{Binding IsRateVisible}" />
+                    <TextBox Grid.Column="6" Text="{Binding UnitPrice, Converter={StaticResource Currency}, UpdateSourceTrigger=LostFocus}" IsVisible="{Binding IsRateVisible}" />
                     <TextBlock Grid.Column="7" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsTotalVisible}"
-                               Text="{Binding DisplayTotal, StringFormat='{}{0:N2}'}" />
+                               Text="{Binding DisplayTotal, Converter={StaticResource Currency}}" />
                     <TextBlock Grid.Column="7" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSubtotal}"
                                FontWeight="Bold" TextDecorations="Overline"
-                               Text="{Binding DisplayTotal, StringFormat='{}{0:N2}'}" />
+                               Text="{Binding DisplayTotal, Converter={StaticResource Currency}}" />
                     <Button Grid.Column="8" Content="×" FontWeight="Bold" Margin="4,0"
                             Command="{Binding $parent[ItemsControl].DataContext.RemoveLineCommand}"
                             CommandParameter="{Binding}" />
@@ -241,21 +242,21 @@
           <StackPanel Spacing="2" DataContext="{Binding Totals}">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Grid.Column="0" Text="Subtotal" />
-              <TextBlock Grid.Column="1" Text="{Binding Subtotal, StringFormat='{}{0:N2}'}" />
+              <TextBlock Grid.Column="1" Text="{Binding Subtotal, Converter={StaticResource Currency}}" />
             </Grid>
             <ItemsControl ItemsSource="{Binding Taxes}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="core:InvoiceTax">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Grid.Column="0" Text="{Binding Label}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Amount, StringFormat='{}{0:N2}'}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Amount, Converter={StaticResource Currency}}" />
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Grid.Column="0" Text="Total" FontWeight="Bold" />
-              <TextBlock Grid.Column="1" Text="{Binding GrandTotal, StringFormat='{}{0:N2}'}" FontWeight="Bold" />
+              <TextBlock Grid.Column="1" Text="{Binding GrandTotal, Converter={StaticResource Currency}}" FontWeight="Bold" />
             </Grid>
           </StackPanel>
         </Border>

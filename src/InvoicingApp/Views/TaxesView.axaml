@@ -2,8 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:InvoicingApp.Core.ViewModels;assembly=InvoicingApp.Core"
              xmlns:core="clr-namespace:InvoicingApp.Core;assembly=InvoicingApp.Core"
+             xmlns:local="clr-namespace:InvoicingApp"
              x:Class="InvoicingApp.Views.TaxesView"
              x:DataType="vm:TaxesViewModel">
+  <UserControl.Resources>
+    <local:TaxRateConverter x:Key="TaxRate" />
+  </UserControl.Resources>
   <Grid ColumnDefinitions="260,*">
     <ListBox ItemsSource="{Binding Taxes}"
              SelectedItem="{Binding SelectedTax}"
@@ -12,7 +16,7 @@
         <DataTemplate x:DataType="core:TaxDefinition">
           <StackPanel>
             <TextBlock Text="{Binding Name}" FontWeight="Bold" />
-            <TextBlock Text="{Binding Rate, StringFormat='{}{0:P}'}" Opacity="0.6" />
+            <TextBlock Text="{Binding Rate, Converter={StaticResource TaxRate}}" Opacity="0.6" />
           </StackPanel>
         </DataTemplate>
       </ListBox.ItemTemplate>

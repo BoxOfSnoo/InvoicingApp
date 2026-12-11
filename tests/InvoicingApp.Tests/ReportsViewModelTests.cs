@@ -39,7 +39,7 @@ public class ReportsViewModelTests
         Assert.Equal("One", vm.SelectedReport!.Title);
         Assert.NotNull(vm.LastResult);
         Assert.Single(vm.PreviewRows);
-        Assert.Equal("1.00", vm.PreviewRows[0][1]);   // money formatted N2 for preview
+        Assert.Equal(CurrencyText.Format(1m), vm.PreviewRows[0][1]);   // money shown as currency, matching the exports
     }
 
     [Fact]

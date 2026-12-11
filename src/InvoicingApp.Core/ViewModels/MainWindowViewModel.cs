@@ -24,6 +24,9 @@ public partial class MainWindowViewModel(
 
     [ObservableProperty] public partial NavItem? SelectedNavItem { get; set; }
 
+    /// <summary>Window title carrying the open database path, so it is always visible.</summary>
+    public string WindowTitle => $"InvoicingApp — {settings.DatabasePath}";
+
     partial void OnSelectedNavItemChanged(NavItem? value)
     {
         // Each visit re-pulls data possibly edited on another page: reports re-run so

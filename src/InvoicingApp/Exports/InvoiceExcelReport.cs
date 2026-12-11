@@ -17,7 +17,7 @@ public static class InvoiceExcelReport
         {
             var cell = sheet.Cell(row, column);
             cell.Value = value;
-            cell.Style.NumberFormat.Format = "0.00";
+            cell.Style.NumberFormat.Format = CurrencyText.ExcelCurrencyFormat;
             cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
         }
 
@@ -75,7 +75,7 @@ public static class InvoiceExcelReport
                 var amount = sheet.Cell(row, 4);
                 amount.Value = computed.Total;
                 amount.Style.Font.Bold = true;
-                amount.Style.NumberFormat.Format = "0.00";
+                amount.Style.NumberFormat.Format = CurrencyText.ExcelCurrencyFormat;
                 amount.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
                 amount.Style.Border.TopBorder = XLBorderStyleValues.Thin;
                 row++;

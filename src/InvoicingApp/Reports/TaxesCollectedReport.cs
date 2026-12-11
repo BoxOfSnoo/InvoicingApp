@@ -147,7 +147,7 @@ public sealed class TaxesCollectedReport : IReport
                                 var value = c < cells.Count ? cells[c] : "";
                                 var text = result.Columns[c].IsMoney
                                     ? table.Cell().AlignRight().Text(value is decimal money
-                                        ? money.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)
+                                        ? CurrencyText.Format(money)
                                         : value.ToString() ?? "")
                                     : table.Cell().Text(value.ToString() ?? "");
                                 if (isTotals) text = text.Bold();

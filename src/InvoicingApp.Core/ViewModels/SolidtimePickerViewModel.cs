@@ -12,6 +12,9 @@ public partial class SolidtimeEntryItem : ObservableObject
     public SolidtimeEntry Entry { get; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
 
+    /// <summary>Billable rate as currency text, or a fallback label when the entry carries no rate.</summary>
+    public string RateDisplay => Entry.BillableRate is { } rate ? CurrencyText.Format(rate) : "customer rate";
+
     public SolidtimeEntryItem(SolidtimeEntry entry) => Entry = entry;
 }
 

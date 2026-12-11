@@ -27,7 +27,7 @@
               <Run Text=" — " />
               <Run Text="{Binding Entry.Description}" />
               <Run Text=" (" /><Run Text="{Binding Entry.Hours}" /><Run Text="h @" />
-              <Run Text="{Binding Entry.BillableRate, TargetNullValue='customer rate'}" /><Run Text=")" />
+              <Run Text="{Binding RateDisplay}" /><Run Text=")" />
             </TextBlock>
           </StackPanel>
         </DataTemplate>

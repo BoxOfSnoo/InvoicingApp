@@ -48,7 +48,7 @@ public static class InvoiceReport
         });
     });
 
-    private static string Money(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
+    private static string Money(decimal value) => CurrencyText.Format(value);
     private static string Number(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static void FooterNotes(IContainer container, InvoiceDocumentData data)

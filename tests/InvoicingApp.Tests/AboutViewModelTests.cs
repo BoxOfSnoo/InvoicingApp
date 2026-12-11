@@ -7,7 +7,7 @@ public class AboutViewModelTests
 {
     [Fact]
     public void GetVersion_AppAssembly_ReturnsProjectVersion() =>
-        Assert.Equal("0.5.0", AboutViewModel.GetVersion(typeof(InvoicingApp.App).Assembly));
+        Assert.Equal("0.5.1", AboutViewModel.GetVersion(typeof(InvoicingApp.App).Assembly));
 
     [Fact]
     public void GetVersion_NullAssembly_ReturnsQuestionMark() =>

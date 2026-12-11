@@ -58,7 +58,7 @@ public partial class PasteMappingViewModel : ObservableObject
         var (lines, errors) = PasteImporter.Import(
             new ImportPreview(_preview.Headers, [_preview.Rows[0]]), Mapping);
         PreviewText = lines.Count > 0
-            ? $"{lines[0].DisplayText} — qty {lines[0].Quantity:0.##}, price {lines[0].UnitPrice:0.00}"
+            ? $"{lines[0].DisplayText} — qty {lines[0].Quantity:0.##}, price {CurrencyText.Format(lines[0].UnitPrice)}"
             : errors.FirstOrDefault() ?? "No line from this row.";
     }
 }

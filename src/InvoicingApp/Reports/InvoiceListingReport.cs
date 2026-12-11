@@ -70,7 +70,7 @@ public sealed class InvoiceListingReport : IReport
 
     public void WritePdf(ReportResult result, string path)
     {
-        static string Money(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
+        static string Money(decimal value) => CurrencyText.Format(value);
 
         Document.Create(container =>
         {

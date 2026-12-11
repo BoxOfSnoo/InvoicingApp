@@ -36,7 +36,7 @@ public class ReportFrameworkTests
         Assert.Equal("Name", sheet.Cell(3, 1).GetValue<string>());
         Assert.Equal("Amount", sheet.Cell(3, 2).GetValue<string>());
         Assert.Equal(1.5m, sheet.Cell(4, 2).GetValue<decimal>());
-        Assert.Equal("0.00", sheet.Cell(4, 2).Style.NumberFormat.Format);
+        Assert.Equal(CurrencyText.ExcelCurrencyFormat, sheet.Cell(4, 2).Style.NumberFormat.Format);
         Assert.Equal(3.75m, sheet.Cell(6, 2).GetValue<decimal>());
         Assert.False(sheet.Cell(4, 1).Style.Font.Bold);
         Assert.True(sheet.Cell(6, 1).Style.Font.Bold);

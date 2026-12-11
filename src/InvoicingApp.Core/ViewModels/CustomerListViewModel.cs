@@ -66,6 +66,10 @@ public partial class CustomerListViewModel : ObservableObject
 
     private bool _loadingCustomer;
 
+    /// <summary>Rate of the loaded customer before formatting, so saving an untouched box does not
+    /// round a stored rate that has more decimals than the currency display shows.</summary>
+    private decimal? _loadedRate;
+
     public CustomerListViewModel(ICustomerRepository repository, ITaxRepository taxRepository, IBusinessProfileRepository profileRepository)
     {
         _repository = repository;
@@ -96,6 +100,7 @@ public partial class CustomerListViewModel : ObservableObject
         {
             // Deselection switches the form to new-customer mode.
             Name = Address = Email = HourlyRate = "";
+            _loadedRate = null;
             PaymentTerms = PaymentTermsOptions[0];
             Province = "";
             IsActive = true;
@@ -108,7 +113,8 @@ public partial class CustomerListViewModel : ObservableObject
             Name = value.Name;
             Address = value.Address;
             Email = value.Email;
-            HourlyRate = value.HourlyRate.ToString(CultureInfo.InvariantCulture);
+            HourlyRate = CurrencyText.Format(value.HourlyRate);
+            _loadedRate = value.HourlyRate;
             PaymentTerms = value.PaymentTerms;
             Province = value.Province;
             IsActive = value.IsActive;
@@ -152,6 +158,9 @@ public partial class CustomerListViewModel : ObservableObject
         }
 
         if (!TryRate(HourlyRate, "Hourly rate", out var hourly)) return;
+
+        // The box shows 2 decimals; an untouched box must not round a rate stored with more.
+        if (_loadedRate is { } loaded && HourlyRate == CurrencyText.Format(loaded)) hourly = loaded;
 
         var customer = new Customer
         {
@@ -204,7 +213,7 @@ public partial class CustomerListViewModel : ObservableObject
 
     private bool TryRate(string text, string label, out decimal value)
     {
-        if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out value) && value >= 0)
+        if (CurrencyText.TryParse(text, out value) && value >= 0)
             return true;
         StatusMessage = $"{label} must be a non-negative number.";
         return false;

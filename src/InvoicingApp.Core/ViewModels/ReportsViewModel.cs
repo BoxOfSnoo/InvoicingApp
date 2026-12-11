@@ -74,7 +74,7 @@ public partial class ReportsViewModel : ObservableObject
         PreviewRows = result.Rows.Select(row =>
             (IReadOnlyList<string>)row.Select((cell, c) =>
                 cell is decimal money && result.Columns[c].IsMoney
-                    ? money.ToString("N2")
+                    ? CurrencyText.Format(money)
                     : cell?.ToString() ?? "").ToList()).ToList();
         OnPropertyChanged(nameof(HasResult));
     }
