@@ -20,4 +20,6 @@ dotnet publish src/InvoicingApp -c Release --self-contained true -r win-x64
 
 Run the app from `builds/<Debug|Release>/InvoicingApp.exe` after changes. Per-project `bin/`/`obj/` output is intermediate build state — do not run binaries from there.
 
+When the user asks to "build" (or build/run/test the app), they mean publish to the `builds/` folder via the commands above — a plain `dotnet build` alone does not update the runnable exe.
+
 If publish output looks wrong after csproj changes, delete `src/InvoicingApp/obj` first (incremental up-to-date markers are unreliable across config changes). The publish folder should contain only `InvoicingApp.exe` — a csproj target deletes loose native pdbs after publish.
