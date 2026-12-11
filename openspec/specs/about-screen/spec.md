@@ -1,10 +1,10 @@
-# Spec Delta
+# about-screen Specification
 
 ## Purpose
 
 Gives users a standard About entry at the bottom of the sidebar showing the app name, version number, and a clickable link to the project's GitHub repository.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: About navigation entry
 The sidebar SHALL show an "About" entry as the last navigation item, with an info-circle icon.
@@ -22,7 +22,7 @@ The About page SHALL display the app name "InvoicingApp", the application versio
 
 #### Scenario: Version is shown
 - **WHEN** the About page is displayed
-- **THEN** it shows the version number 0.5.0 (the assembly informational version)
+- **THEN** it shows the application's assembly informational version
 
 #### Scenario: Repository link opens in browser
 - **WHEN** the user clicks the repository link
