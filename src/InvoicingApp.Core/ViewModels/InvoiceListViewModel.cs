@@ -71,6 +71,8 @@ public partial class InvoiceListViewModel : ObservableObject
 
     private void Load()
     {
+        _taxes = _taxRepository.GetAll();
+        _businessProfile = _profileRepository.Get();
         Invoices.Clear();
         foreach (var invoice in _invoiceRepository.GetAll())
             Invoices.Add(invoice);
@@ -81,9 +83,11 @@ public partial class InvoiceListViewModel : ObservableObject
     {
         Customers.Clear();
         CustomerNames.Clear();
-        foreach (var customer in _customerRepository.GetAll())
+        var all = _customerRepository.GetAll();
+        foreach (var customer in all)
             CustomerNames[customer.Id] = customer.Name;
-        foreach (var customer in _customerRepository.GetAll(activeOnly: true))
+        // Active subset filtered in memory — one query instead of two.
+        foreach (var customer in all.Where(c => c.IsActive))
             Customers.Add(customer);
     }
 
@@ -109,6 +113,10 @@ public partial class InvoiceListViewModel : ObservableObject
         _loadingEditor = true;
         try
         {
+            // Editor load refreshes the tax/profile cache. The ctor's SelectedInvoice = null
+            // is skipped by the property's equality check, so Load() primes them at startup.
+            _taxes = _taxRepository.GetAll();
+            _businessProfile = _profileRepository.Get();
             foreach (var line in Lines)
                 line.PropertyChanged -= OnLineChanged;
             Lines.Clear();
@@ -191,6 +199,12 @@ public partial class InvoiceListViewModel : ObservableObject
     private bool _loadingEditor;
     private bool _dirty;
 
+    /// <summary>Taxes and business profile cached at editor load instead of re-read per
+    /// keystroke. Taxes/profile edited on another page apply on the next invoice selection
+    /// or save; single-user app, so no invalidation is needed.</summary>
+    private IReadOnlyList<TaxDefinition> _taxes = [];
+    private BusinessProfile _businessProfile = new() { Name = "" };
+
     /// <summary>The editor holds unsaved edits; views prompt Save/Discard/Cancel before
     /// leaving (selection, module switch, app close). Cleared on load and on save.</summary>
     public bool IsDirty => _dirty;
@@ -211,7 +225,7 @@ public partial class InvoiceListViewModel : ObservableObject
             ? null
             : InvoiceTotalsCalculator.Calculate(
                 SelectedInvoice ?? new Invoice { Lines = Lines.ToList() },
-                SelectedCustomer, _taxRepository.GetAll());
+                SelectedCustomer, _taxes);
     }
 
     private DateOnly TryGetDate() => DateOnly.FromDateTime(InvoiceDate ?? DateTime.Today);
@@ -589,7 +603,7 @@ public partial class InvoiceListViewModel : ObservableObject
             return;
         }
 
-        StatusMessage = $"Reopened as draft; number {released} was released.";
+        StatusMessage = $"Reopened as draft; old number {released} is retired and will not be reused.";
         ReloadAndReselect(invoice.Id);
     }
 
@@ -613,7 +627,7 @@ public partial class InvoiceListViewModel : ObservableObject
     }
 
     /// <summary>Business name shown on the on-screen invoice rendering.</summary>
-    public string BusinessName => _profileRepository.Get().Name;
+    public string BusinessName => _businessProfile.Name;
 
     /// <summary>Everything the on-screen view and both exporters render for the selected invoice.</summary>
     public InvoiceDocumentData? BuildDocumentData()

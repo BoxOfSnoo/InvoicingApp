@@ -20,8 +20,7 @@ internal sealed class NullSecretStore : ISecretStore
 
     public void Set(string key, string value) =>
         throw new InvalidOperationException(
-            "This operating system has no supported credential store, so credentials cannot be saved. " +
-            "Non-secret settings were saved; the connection will not work until a credential store is available.");
-
-    public void Delete(string key) { }
+            "This operating system has no supported credential store, so nothing could be saved: " +
+            "not the credentials, and not even the non-secret settings. " +
+            "Run the app on a platform with a credential store for the connection to work.");
 }

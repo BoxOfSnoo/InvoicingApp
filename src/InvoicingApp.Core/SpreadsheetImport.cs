@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using ClosedXML.Excel;
-using CsvHelper;
 
 namespace InvoicingApp.Core;
 
@@ -59,17 +59,97 @@ public static class SpreadsheetReader
 
     private static ImportPreview ReadCsv(string path)
     {
-        // CsvHelper v34: factory + options object, no Configuration namespace.
-        using var csv = CsvReader.FromFile(path, new CsvReaderOptions { SkipEmptyLines = true });
-        // CsvHelper v34 ReadHeader() returns void; a headerless/empty file leaves Headers null,
-        // which the mapping step reports as a missing description column.
-        csv.ReadHeader();
-        var headers = csv.Headers is string[] present ? present.ToList() : [];
+        var records = ReadCsvRecords(ReadCsvFileText(path));
+        // A headerless/empty file produces no records, so headers stay empty —
+        // the mapping step reports the missing description column.
+        var headers = records.Count > 0 ? records[0].Select(c => c ?? "").ToList() : [];
         var rows = new List<ImportRow>();
-        while (csv.Read())
+        foreach (var record in records.Skip(1))
             rows.Add(new ImportRow(rows.Count + 2,
-                Enumerable.Range(0, headers.Count).Select(csv.GetStringOrNull).ToList()));
+                Enumerable.Range(0, headers.Count).Select(i => i < record.Count ? record[i] : null).ToList()));
         return new ImportPreview(headers, rows);
+    }
+
+    // Quote-aware CSV records: embedded commas/newlines inside "...", "" as an
+    // escaped quote. Zero-length lines are skipped; an empty field is "" and a
+    // short row is padded with nulls by the caller.
+    private static List<List<string?>> ReadCsvRecords(string text)
+    {
+        var records = new List<List<string?>>();
+        var fields = new List<string?>();
+        var cell = new System.Text.StringBuilder();
+        var quoted = false;
+        var lineStart = 0;
+
+        void EndCell()
+        {
+            fields.Add(cell.ToString());
+            cell.Clear();
+        }
+        void EndRow(int lineEnd)
+        {
+            EndCell();
+            if (lineEnd > lineStart) records.Add(fields.ToList());
+            fields = [];
+            lineStart = lineEnd + 1;
+        }
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quoted)
+            {
+                if (c == '"')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '"') { cell.Append('"'); i++; }
+                    else quoted = false;
+                }
+                else cell.Append(c);
+            }
+            else if (c == '"') quoted = true;
+            else if (c == ',') EndCell();
+            else if (c == '\r') { }
+            else if (c == '\n') EndRow(i);
+            else cell.Append(c);
+        }
+        if (quoted || cell.Length > 0 || fields.Count > 0) EndRow(text.Length);
+        return records;
+    }
+
+    // Naive UTF-8 decoding mangles Excel's ANSI CSVs (Windows-1252), so the
+    // encoding is detected here: strict UTF-8 when the bytes are valid UTF-8 (a
+    // UTF-8 BOM decodes to a leading U+FEFF, which is trimmed), otherwise
+    // Windows-1252 — Latin-1 for the rest plus the 0x80-0x9F punctuation map.
+    private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
+
+    // Windows-1252 bytes 0x80-0x9F that differ from Latin-1's control characters.
+    private static readonly Dictionary<byte, char> Cp1252Punctuation = new()
+    {
+        [0x80] = '\u20AC', [0x82] = '\u201A', [0x83] = '\u0192', [0x84] = '\u201E',
+        [0x85] = '\u2026', [0x86] = '\u2020', [0x87] = '\u2021', [0x88] = '\u02C6',
+        [0x89] = '\u2030', [0x8A] = '\u0160', [0x8B] = '\u2039', [0x8C] = '\u0152',
+        [0x8E] = '\u017D', [0x91] = '\u2018', [0x92] = '\u2019', [0x93] = '\u201C',
+        [0x94] = '\u201D', [0x95] = '\u2022', [0x96] = '\u2013', [0x97] = '\u2014',
+        [0x98] = '\u02DC', [0x99] = '\u2122', [0x9A] = '\u0161', [0x9B] = '\u203A',
+        [0x9C] = '\u0153', [0x9E] = '\u017E', [0x9F] = '\u0178',
+    };
+
+    private static string ReadCsvFileText(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        string text;
+        try
+        {
+            text = StrictUtf8.GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            var sb = new System.Text.StringBuilder(bytes.Length);
+            foreach (var b in bytes)
+                sb.Append(b is >= 0x80 and <= 0x9F && Cp1252Punctuation.TryGetValue(b, out var c) ? c : (char)b);
+            text = sb.ToString();
+        }
+        return text.TrimStart('\uFEFF');
     }
 }
 

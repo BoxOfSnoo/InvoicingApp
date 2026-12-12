@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using InvoicingApp.Core;
 using InvoicingApp.Core.ViewModels;
@@ -7,6 +8,8 @@ using Xunit;
 
 namespace InvoicingApp.Tests;
 
+// Shares the "Culture" collection with CurrencyTextTests: both mutate process-wide CurrentCulture.
+[Collection("Culture")]
 public class TaxesViewModelTests
 {
     private static (TaxesViewModel Vm, FakeTaxRepository Repo) Create()
@@ -51,6 +54,50 @@ public class TaxesViewModelTests
         vm.SaveCommand.Execute(null);
         Assert.Empty(repo.GetAll());
         Assert.Contains("Rate", vm.StatusMessage);
+    }
+
+    [Fact]
+    public void Save_CommaDecimalRate_AcceptedUnderCommaCulture()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            var (vm, repo) = Create();
+            vm.Name = "MWST";
+            vm.Rate = "13,5";
+
+            vm.SaveCommand.Execute(null);
+
+            Assert.Equal(0.135m, Assert.Single(repo.GetAll()).Rate);
+            Assert.Equal("Tax added.", vm.StatusMessage);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [Fact]
+    public void Save_DotDecimalRate_StillAcceptedUnderInvariantCulture()
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            var (vm, repo) = Create();
+            vm.Name = "GST";
+            vm.Rate = "13.5";
+
+            vm.SaveCommand.Execute(null);
+
+            Assert.Equal(0.135m, Assert.Single(repo.GetAll()).Rate);
+            Assert.Equal("Tax added.", vm.StatusMessage);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]

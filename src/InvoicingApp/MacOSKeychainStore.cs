@@ -52,9 +52,6 @@ public sealed class MacOSKeychainStore : ISecretStore
     [DllImport("/System/Library/Frameworks/Security.framework/Security")]
     private static extern int SecItemCopyMatching(IntPtr query, out IntPtr result);
 
-    [DllImport("/System/Library/Frameworks/Security.framework/Security")]
-    private static extern int SecItemDelete(IntPtr query);
-
     // dlsym fetches exported data symbols (dictionary callbacks, kCFBooleanTrue) that DllImport cannot.
     [DllImport("/usr/lib/libSystem.dylib")]
     private static extern IntPtr dlsym(IntPtr handle, string symbol);
@@ -93,12 +90,6 @@ public sealed class MacOSKeychainStore : ISecretStore
         if (status == ErrSecDuplicateItem)
             status = SecItemUpdate(Identity(key), Dictionary((KSecValueData, Data(value))));
         if (status != 0) throw KeychainError(status, key);
-    }
-
-    public void Delete(string key)
-    {
-        var status = SecItemDelete(Identity(key));
-        if (status != 0 && status != ErrSecItemNotFound) throw KeychainError(status, key);
     }
 
     private static InvalidOperationException KeychainError(int status, string key) =>

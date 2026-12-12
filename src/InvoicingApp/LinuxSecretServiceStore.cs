@@ -42,10 +42,6 @@ public sealed class LinuxSecretServiceStore : ISecretStore
         IntPtr cancellable, out IntPtr error);
 
     [DllImport(LibSecret)]
-    private static extern bool secret_password_remove_sync(ref SecretSchema schema, IntPtr attributes,
-        IntPtr cancellable, out IntPtr error);
-
-    [DllImport(LibSecret)]
     private static extern void secret_password_free(IntPtr password);
 
     [DllImport(LibGlib)]
@@ -106,14 +102,6 @@ public sealed class LinuxSecretServiceStore : ISecretStore
         if (!secret_password_store_sync(ref Schema, attributes, IntPtr.Zero, $"InvoicingApp {key}", value,
                 IntPtr.Zero, out var error))
             ThrowIfError(error, key, "Is a keyring service (GNOME Keyring or KWallet) running?");
-    }
-
-    public void Delete(string key)
-    {
-        using var attributes = new SecretAttributes(key);
-        // Removing an absent secret is not an error, matching the other stores.
-        secret_password_remove_sync(ref Schema, attributes, IntPtr.Zero, out var error);
-        ThrowIfError(error, key);
     }
 
     private static void ThrowIfError(IntPtr error, string key, string? hint = null)

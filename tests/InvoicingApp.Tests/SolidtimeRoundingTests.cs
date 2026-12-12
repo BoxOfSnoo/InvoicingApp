@@ -1,3 +1,4 @@
+using System.Globalization;
 using InvoicingApp.Core;
 using Xunit;
 
@@ -38,6 +39,26 @@ public class SolidtimeRoundingTests
         Assert.Equal("someday – Chat", lines[2].Description);
     }
 
+    // Audit #7: a "Mon DD" date that falls after today (e.g. December entries pulled in January)
+    // gets its year clamped back instead of landing in the future. Tomorrow's date keeps the test
+    // valid in any month; only the year is clamped, so month/day must survive.
+    [Fact]
+    public void Projection_FutureMonDD_DateIsClampedToPastYear()
+    {
+        var tomorrow = DateTime.Today.AddDays(1);
+        var entries = new[]
+        {
+            new SolidtimeEntry("Website", tomorrow.ToString("MMM dd", CultureInfo.InvariantCulture), 1m, "Late work", "01:00", 85m),
+        };
+
+        var child = SolidtimeProjection.ToLines(entries, 85m)[1];
+
+        Assert.NotNull(child.Date);
+        Assert.Equal(tomorrow.Month, child.Date!.Value.Month);
+        Assert.Equal(tomorrow.Day, child.Date!.Value.Day);
+        Assert.True(child.Date <= DateOnly.FromDateTime(DateTime.Today));
+    }
+
     // Multi-project selections get one summary per project, each with its own rate — not one blended summary.
     [Fact]
     public void Projection_MultipleProjects_SplitIntoGroups()
@@ -60,5 +81,30 @@ public class SolidtimeRoundingTests
         // Children sit under their own project's summary.
         Assert.All(lines.Skip(1).Take(2), l => Assert.Equal(1, l.Level));
         Assert.Equal(1, lines[4].Level);
+    }
+
+    // Audit #6: the summary's blended rate is stored rounded to the 2 decimals documents print
+    // (AwayFromZero), so printed qty × printed rate reproduces the printed line total to the cent.
+    [Fact]
+    public void Projection_BlendedRate_RoundsToPrintedCents()
+    {
+        var entries = new[]
+        {
+            new SolidtimeEntry("Website", "Oct 27", 2m, "Endpoint work", "02:00", 83.34m),
+            new SolidtimeEntry("Website", "Oct 28", 1m, "Chat", "01:00", 97.06m),
+        };
+        var lines = SolidtimeProjection.ToLines(entries, 60m);
+        var summary = lines[0];
+        var computed = InvoiceLineHierarchy.Compute(lines)[0];
+
+        // The exact blend (2×83.34 + 97.06)/3 is a repeating decimal — the projection must not
+        // store it as-is, or the printed rate × qty misses the printed total by a cent.
+        var exact = (2m * 83.34m + 1m * 97.06m) / 3m;
+        Assert.NotEqual(exact, summary.UnitPrice);
+        Assert.Equal(decimal.Round(exact, 2, MidpointRounding.AwayFromZero), summary.UnitPrice);
+
+        // Multiply-back: qty × rate == total, already exact to the cent (no display drift).
+        Assert.Equal(computed.Quantity * summary.UnitPrice, computed.Total);
+        Assert.Equal(decimal.Round(computed.Total, 2, MidpointRounding.AwayFromZero), computed.Total);
     }
 }

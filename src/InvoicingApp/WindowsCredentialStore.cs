@@ -11,7 +11,6 @@ public sealed class WindowsCredentialStore : ISecretStore
 {
     private const int CredTypeGeneric = 1;
     private const int CredPersistLocalMachine = 2;
-    private const int ErrorNotFound = 1168;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct CREDENTIAL
@@ -35,9 +34,6 @@ public sealed class WindowsCredentialStore : ISecretStore
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CredWriteW(ref CREDENTIAL credential, int flags);
-
-    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool CredDeleteW(string target, int type, int reservedFlag);
 
     [DllImport("advapi32.dll")]
     private static extern void CredFree(IntPtr buffer);
@@ -83,12 +79,5 @@ public sealed class WindowsCredentialStore : ISecretStore
             Marshal.FreeHGlobal(target);
             Marshal.FreeHGlobal(blob);
         }
-    }
-
-    public void Delete(string key)
-    {
-        if (!CredDeleteW(key, CredTypeGeneric, 0) && Marshal.GetLastWin32Error() != ErrorNotFound)
-            throw new InvalidOperationException(
-                $"Could not delete '{key}' from Windows Credential Manager ({new Win32Exception().Message}).");
     }
 }

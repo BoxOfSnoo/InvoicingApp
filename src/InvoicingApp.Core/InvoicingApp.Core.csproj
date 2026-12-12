@@ -9,7 +9,6 @@
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="CsvHelper" Version="34.1.0" />
   </ItemGroup>
 
 </Project>

@@ -70,8 +70,6 @@ public sealed class InvoiceListingReport : IReport
 
     public void WritePdf(ReportResult result, string path)
     {
-        static string Money(decimal value) => CurrencyText.Format(value);
-
         Document.Create(container =>
         {
             container.Page(page =>
@@ -94,27 +92,7 @@ public sealed class InvoiceListingReport : IReport
                             columns.ConstantColumn(70);   // Status
                             columns.ConstantColumn(90);   // Total
                         });
-                        table.Header(header =>
-                        {
-                            foreach (var col in result.Columns)
-                            {
-                                IContainer cell = header.Cell();
-                                if (col.IsMoney) cell = cell.AlignRight();
-                                cell.Text(col.Header).Bold();
-                            }
-                        });
-                        foreach (var cells in result.Rows)
-                        {
-                            var isTotals = result.HasTotalsRow && ReferenceEquals(cells, result.Rows[^1]);
-                            for (int c = 0; c < result.Columns.Count; c++)
-                            {
-                                var value = c < cells.Count ? cells[c] : "";
-                                var text = result.Columns[c].IsMoney
-                                    ? table.Cell().AlignRight().Text(value is decimal money ? Money(money) : value.ToString() ?? "")
-                                    : table.Cell().Text(value.ToString() ?? "");
-                                if (isTotals) text = text.Bold();
-                            }
-                        }
+                        ReportTable.Write(table, result);
                     });
                 });
             });

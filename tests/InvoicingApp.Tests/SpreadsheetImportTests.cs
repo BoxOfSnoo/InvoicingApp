@@ -32,6 +32,66 @@ public class SpreadsheetImportTests : IDisposable
         return path;
     }
 
+    private string CsvBytes(string name, byte[] content)
+    {
+        var path = Path.Combine(_dir, name);
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    private static byte[] Ansi(string content) =>
+        System.Text.Encoding.Latin1.GetBytes(content);
+
+    [Fact]
+    public void ReadCsv_Utf8NoBom_ImportsAccentedText()
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes("Task,Hours\nCafé review,1\n");
+
+        var preview = SpreadsheetReader.Read(CsvBytes("utf8.csv", bytes));
+
+        Assert.Equal(["Task", "Hours"], preview.Headers);
+        Assert.Equal("Café review", preview.Rows[0].Cells[0]);
+    }
+
+    [Fact]
+    public void ReadCsv_Utf8WithBom_StripsBomAndImports()
+    {
+        var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
+            .Concat(System.Text.Encoding.UTF8.GetBytes("Task,Hours\nSetup,1.5\n"))
+            .ToArray();
+
+        var preview = SpreadsheetReader.Read(CsvBytes("bom.csv", bytes));
+
+        Assert.Equal(["Task", "Hours"], preview.Headers);
+        Assert.Equal("Setup", preview.Rows[0].Cells[0]);
+        Assert.Equal(1.5m, decimal.Parse(preview.Rows[0].Cells[1]!, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void ReadCsv_AnsiWindows1252_ImportsAccentsAndPunctuation()
+    {
+        // Excel ANSI CSV: é = 0xE9 (Latin-1), en dash = 0x96 (CP1252-only).
+        var bytes = Ansi("Task,Hours\n")
+            .Concat(new byte[] { (byte)'C', (byte)'a', (byte)'f', 0xE9, (byte)',', (byte)'1', (byte)'\n' })
+            .Concat(new byte[] { (byte)'D', (byte)'o', 0x96, (byte)'D', (byte)'o', (byte)',', (byte)'2', (byte)'\n' })
+            .ToArray();
+
+        var preview = SpreadsheetReader.Read(CsvBytes("ansi.csv", bytes));
+
+        Assert.Equal("Café", preview.Rows[0].Cells[0]);
+        Assert.Equal("Do–Do", preview.Rows[1].Cells[0]);
+    }
+
+    [Fact]
+    public void ReadCsv_EscapedQuoteInQuotedField_ReadsField()
+    {
+        var path = Csv("esc.csv", "Task,Note\n\"Say \"\"hi\"\"\",1\n");
+
+        var preview = SpreadsheetReader.Read(path);
+
+        Assert.Equal("Say \"hi\"", preview.Rows[0].Cells[0]);
+    }
+
     [Fact]
     public void Suggest_TaskHoursRate_MapsCorrectly()
     {

@@ -68,7 +68,7 @@ public partial class TaxesViewModel : ObservableObject
         }
 
         decimal rate;
-        if (!decimal.TryParse(Rate, NumberStyles.Number, CultureInfo.InvariantCulture, out rate) || rate < 0)
+        if (!CurrencyText.TryParse(Rate, out rate) || rate < 0)
         {
             StatusMessage = "Rate must be a non-negative number.";
             return;

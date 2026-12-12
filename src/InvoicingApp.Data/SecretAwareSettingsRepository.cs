@@ -43,9 +43,12 @@ public sealed class SecretAwareSettingsRepository(ISettingsRepository inner, ISe
 
     private void Migrate(AppSettings settings, string key, string columnValue, string column)
     {
-        if (string.IsNullOrEmpty(columnValue) || store.Get(key) is not null)
+        if (string.IsNullOrEmpty(columnValue))
             return;
-        store.Set(key, columnValue);
+        if (store.Get(key) is null)
+            store.Set(key, columnValue);
+        // Blank even when the store already holds the key: an earlier migration may have died
+        // between store.Set and this UPDATE, leaving plaintext residue that must be cleaned up.
         using var connection = db.Open();
         connection.Execute($"UPDATE settings SET {column} = '' WHERE id = 1");
     }

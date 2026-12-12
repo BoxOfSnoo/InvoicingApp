@@ -156,8 +156,8 @@ public class InvoiceExcelReportTests : IDisposable
     [Fact]
     public void TaxLabel_ShowsPercentage_RegistrationsInFooterLines()
     {
-        Assert.Equal("HST (13%)", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }));
-        Assert.Equal("GST (5%)", InvoiceDocumentData.TaxLabel(new InvoiceTax { Name = "GST", Rate = 0.05m, Registration = "" }));
+        Assert.Equal("HST (13%)", new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }.Label);
+        Assert.Equal("GST (5%)", new InvoiceTax { Name = "GST", Rate = 0.05m, Registration = "" }.Label);
 
         var invoice = new Invoice { Taxes = [new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "84561 9270 RT0001" }] };
         var data = new InvoiceDocumentData(
@@ -220,7 +220,7 @@ public class InvoiceExcelReportTests : IDisposable
 
         Assert.Equal(["GST/HST registration: RT0001"], data.RegistrationLines);
         // Totals still use the tax name.
-        Assert.Equal("HST (13%)", InvoiceDocumentData.TaxLabel(data.Totals.Taxes[0]));
+        Assert.Equal("HST (13%)", data.Totals.Taxes[0].Label);
     }
 
     [Fact]

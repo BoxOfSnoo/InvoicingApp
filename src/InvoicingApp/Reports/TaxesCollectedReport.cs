@@ -132,29 +132,7 @@ public sealed class TaxesCollectedReport : IReport
                             foreach (var col in result.Columns.Skip(3))
                                 columns.ConstantColumn(col.IsMoney ? 90 : 70);
                         });
-                        table.Header(header =>
-                        {
-                            foreach (var col in result.Columns)
-                            {
-                                IContainer cell = header.Cell();
-                                if (col.IsMoney) cell = cell.AlignRight();
-                                cell.Text(col.Header).Bold();
-                            }
-                        });
-                        foreach (var cells in result.Rows)
-                        {
-                            var isTotals = result.HasTotalsRow && ReferenceEquals(cells, result.Rows[^1]);
-                            for (int c = 0; c < result.Columns.Count; c++)
-                            {
-                                var value = c < cells.Count ? cells[c] : "";
-                                var text = result.Columns[c].IsMoney
-                                    ? table.Cell().AlignRight().Text(value is decimal money
-                                        ? CurrencyText.Format(money)
-                                        : value.ToString() ?? "")
-                                    : table.Cell().Text(value.ToString() ?? "");
-                                if (isTotals) text = text.Bold();
-                            }
-                        }
+                        ReportTable.Write(table, result);
                     });
                 });
             });

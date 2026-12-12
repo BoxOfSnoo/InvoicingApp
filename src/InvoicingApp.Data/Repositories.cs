@@ -362,12 +362,6 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
         }
     }
 
-    public bool NumberExists(string number)
-    {
-        using var connection = db.Open();
-        return connection.ExecuteScalar<long>("SELECT EXISTS(SELECT 1 FROM invoices WHERE number = $number)", new { number }) != 0;
-    }
-
     /// <summary>Bare five-digit digits (no Invoice prefix; Finalize adds it) — the number
     /// a blank draft's finalization would assign next.</summary>
     public string SuggestedInvoiceNumber()

@@ -102,6 +102,4 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         invoice.Number = null;
         invoice.Taxes = [];
     }
-
-    public bool NumberExists(string number) => _invoices.Any(i => i.Number == number);
 }

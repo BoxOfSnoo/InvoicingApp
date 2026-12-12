@@ -54,7 +54,6 @@ public interface IInvoiceRepository
 
     /// <summary>Reverse of Finalize: back to draft, number released, tax snapshot dropped.</summary>
     void Reopen(int id);
-    bool NumberExists(string number);
 }
 
 public interface ISettingsRepository
@@ -76,9 +75,6 @@ public interface ISecretStore
 
     /// <summary>Stores (creating or replacing) the value. Throws when the platform store fails.</summary>
     void Set(string key, string value);
-
-    /// <summary>Removes the value. Absent keys are not an error.</summary>
-    void Delete(string key);
 }
 
 /// <summary>One key per solidtime credential; each migrates and refreshes independently.</summary>

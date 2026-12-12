@@ -4,6 +4,8 @@ using Xunit;
 
 namespace InvoicingApp.Tests;
 
+// Shares the "Culture" collection with TaxesViewModelTests: both mutate process-wide CurrentCulture.
+[Collection("Culture")]
 public class CurrencyTextTests
 {
     [Fact]

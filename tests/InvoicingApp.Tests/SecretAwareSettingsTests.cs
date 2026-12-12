@@ -18,8 +18,6 @@ public class SecretAwareSettingsTests
             if (FailOnSet) throw new InvalidOperationException("the OS credential store is unavailable");
             Secrets[key] = value;
         }
-
-        public void Delete(string key) => Secrets.Remove(key);
     }
 
     private static (SecretAwareSettingsRepository Repo, SqliteSettingsRepository Inner, FakeSecretStore Store, string Path) Create()
@@ -82,6 +80,25 @@ public class SecretAwareSettingsTests
 
         Assert.Equal("legacy-secret", settings.SolidtimePassword); // value survives, now via the store
         Assert.Equal("", inner.Get().SolidtimePassword); // and the column is cleared
+        try { File.Delete(path); } catch { }
+    }
+
+    [Fact]
+    public void Save_NullSecretStore_RefusesAndWritesNothing()
+    {
+        var path = SqliteDatabaseTests.TempDbPath();
+        var db = new SqliteDatabase(path);
+        var inner = new SqliteSettingsRepository(db);
+        var repo = new SecretAwareSettingsRepository(inner, new NullSecretStore(), db);
+        inner.Save(new AppSettings { SolidtimeHost = "before" });
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            repo.Save(new AppSettings { SolidtimeHost = "after", SolidtimePassword = "nope" }));
+
+        // The message must admit nothing was saved; it may not claim non-secret settings went through.
+        Assert.Contains("nothing could be saved", ex.Message);
+        Assert.DoesNotContain("Non-secret settings were saved", ex.Message);
+        Assert.Equal("before", inner.Get().SolidtimeHost);
         try { File.Delete(path); } catch { }
     }
 

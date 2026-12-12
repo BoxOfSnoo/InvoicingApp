@@ -209,6 +209,49 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public void BusinessName_ComesFromCachedProfile_RefreshedOnEditorLoad()
+    {
+        var (vm, invoices, customers, profile, _) = Create();
+        Assert.Equal("Test Biz", vm.BusinessName);
+
+        profile.Stored = new BusinessProfile { Name = "Renamed Biz" };
+        vm.SelectedInvoice = CreateDraft(customers, invoices);
+
+        Assert.Equal("Renamed Biz", vm.BusinessName);
+    }
+
+    [Fact]
+    public void TaxAddedAfterEditorLoad_AppliesOnNextSelection_NotMidEdit()
+    {
+        var customers = new FakeCustomerRepository();
+        var taxes = new FakeTaxRepository();
+        var invoices = new FakeInvoiceRepository(customers, taxes);
+        var vm = new InvoiceListViewModel(invoices, customers,
+            new FakeBusinessProfileRepository(), taxes);
+        var customer = new Customer { Name = "Acme" };
+        customers.Add(customer);
+        var invoice = new Invoice { CustomerId = customer.Id, InvoiceDate = new DateOnly(2026, 12, 1) };
+        invoices.Add(invoice);
+        vm.SelectedInvoice = invoice; // editor load primes the cache: no taxes exist yet
+
+        vm.AddLineCommand.Execute(null);
+        vm.Lines[0].Quantity = 1;
+        vm.Lines[0].UnitPrice = 100m;
+        Assert.Equal(100m, vm.Totals!.GrandTotal);
+
+        var gst = new TaxDefinition { Name = "GST", Rate = 0.05m };
+        taxes.Add(gst);
+        customer.TaxIds = [gst.Id]; // SelectedCustomer is the repository's instance
+        vm.Lines[0].Description = "edited"; // per-keystroke recompute
+        Assert.Equal(100m, vm.Totals.GrandTotal); // cache stays stale until reload, by design
+
+        vm.SelectedInvoice = null;
+        vm.SelectedInvoice = invoices.Get(invoice.Id); // editor reload refreshes the cache
+
+        Assert.Equal(105m, vm.Totals!.GrandTotal);
+    }
+
+    [Fact]
     public void DemoteLine_MakesSummaryAndRollsUp()
     {
         var (vm, _, customers, _, hstId) = Create();
@@ -618,6 +661,7 @@ public class InvoiceListViewModelTests
         Assert.Null(stored.Number);
         Assert.True(vm.IsDraft);
         Assert.Contains("Invoice00001", vm.StatusMessage);
+        Assert.Contains("will not be reused", vm.StatusMessage);
     }
 
     [Fact]

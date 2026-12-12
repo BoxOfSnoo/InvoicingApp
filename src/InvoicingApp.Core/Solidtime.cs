@@ -123,7 +123,9 @@ public static class SolidtimeProjection
 {
     /// <summary>One summary line per project (qty = that project's hours, price = its own blended
     /// rate) with one child line per entry. Each project's blended rate is its entries' effective
-    /// amount divided by its hours, so qty × rate equals the exact sum of that project's entries.
+    /// amount divided by its hours, rounded to the 2 decimals documents print, so the printed
+    /// qty × rate multiplies back to the printed total to the cent; the total can then differ
+    /// from the exact Σ(hours × rate) by less than half a cent per hour billed.
     /// Entry rate falls back to the customer rate.</summary>
     public static IReadOnlyList<InvoiceLine> ToLines(IReadOnlyList<SolidtimeEntry> entries, decimal customerRate)
     {
@@ -132,7 +134,12 @@ public static class SolidtimeProjection
         foreach (var group in entries.GroupBy(e => e.Project))
         {
             var hours = group.Sum(e => e.Hours);
-            var blended = hours == 0 ? 0 : group.Sum(e => e.Hours * (e.BillableRate ?? customerRate)) / hours;
+            // Round to printed precision (AwayFromZero, the app's convention — see InvoiceTotalsCalculator):
+            // with an unrounded rate the printed rate × qty misses the printed total by a cent.
+            var blended = hours == 0
+                ? 0m
+                : decimal.Round(group.Sum(e => e.Hours * (e.BillableRate ?? customerRate)) / hours,
+                    2, MidpointRounding.AwayFromZero);
             lines.Add(new() { Description = group.Key, UnitPrice = blended });
             foreach (var entry in group)
             {
@@ -143,9 +150,12 @@ public static class SolidtimeProjection
                     Level = 1,
                 };
                 // TaskDate is a "Mon DD" string without a year; the entry's year is unknown
-                // to the extraction script, so the current year is assumed.
+                // to the extraction script, so the current year is assumed — clamped back one
+                // year when that lands in the future (e.g. December entries pulled in January).
                 if (DateOnly.TryParse($"{entry.TaskDate} {DateTime.Today.Year}", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
+                    if (date > DateOnly.FromDateTime(DateTime.Today))
+                        date = date.AddYears(-1);
                     line.Date = date;
                     line.Description = entry.Description;
                 }

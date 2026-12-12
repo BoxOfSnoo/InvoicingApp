@@ -114,7 +114,7 @@ public static class InvoiceExcelReport
         Cell(3, "Subtotal"); Money(4, data.Totals.Subtotal); row++;
         foreach (var tax in data.Totals.Taxes)
         {
-            Cell(3, InvoiceDocumentData.TaxLabel(tax)); Money(4, tax.Amount); row++;
+            Cell(3, tax.Label); Money(4, tax.Amount); row++;
         }
 
         Cell(3, "Total"); Money(4, data.Totals.GrandTotal); row += 2;

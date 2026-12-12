@@ -12,9 +12,6 @@ public sealed record InvoiceDocumentData(
     /// <summary>Customer terms win; the profile's default terms are the fallback.</summary>
     public string PaymentTermsText => Customer.PaymentTerms != "" ? Customer.PaymentTerms : Profile.PaymentTermsList.FirstOrDefault() ?? "";
 
-    /// <summary>Label for one tax line, e.g. "HST (13%)". Registration numbers print in the footer instead.</summary>
-    public static string TaxLabel(InvoiceTax tax) => $"{tax.Name} ({tax.Rate * 100:0.##}%)";
-
     /// <summary>Footer registration lines: taxes flagged always-show print on every invoice, even when not
     /// applied; applied taxes print dynamically unless their number is already printed by an always-show tax.
     /// Read from the applied taxes, so drafts (no finalization snapshot yet) print them too.</summary>

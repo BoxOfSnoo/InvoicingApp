@@ -552,16 +552,6 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
-    public void NumberExists_ReflectsFinalizedOnly()
-    {
-        var customer = NewCustomer("Acme");
-        var invoice = NewDraft(customer.Id);
-        Assert.False(Invoices.NumberExists("Invoice00001"));
-        Invoices.Finalize(invoice.Id);
-        Assert.True(Invoices.NumberExists("Invoice00001"));
-    }
-
-    [Fact]
     public void Migration_FromTaxTreatments_ConvertsOldData()
     {
         // Hand-build a v2 database (migrations 001+002 applied, old tax columns present).
