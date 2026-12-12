@@ -11,6 +11,9 @@ public sealed class SolidtimeConnectorRouter(ISolidtimeConnector database, ISoli
     public IReadOnlyList<SolidtimeEntry> RunScript(SolidtimeSettings settings) =>
         Route(settings).RunScript(settings);
 
+    public void TagEntries(SolidtimeSettings settings, IReadOnlyList<string> entryIds, IReadOnlyList<string> tagNames) =>
+        Route(settings).TagEntries(settings, entryIds, tagNames);
+
     private ISolidtimeConnector Route(SolidtimeSettings settings) =>
         settings.ConnectionMode == SolidtimeConnectionMode.Api ? api : database;
 }

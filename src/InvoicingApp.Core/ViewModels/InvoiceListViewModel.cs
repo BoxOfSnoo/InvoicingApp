@@ -2,7 +2,9 @@ using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -14,6 +16,8 @@ public partial class InvoiceListViewModel : ObservableObject
     private readonly ICustomerRepository _customerRepository;
     private readonly IBusinessProfileRepository _profileRepository;
     private readonly ITaxRepository _taxRepository;
+    private readonly ISolidtimeConnector _solidtime;
+    private readonly ISettingsRepository _settingsRepository;
 
     public ObservableCollection<Invoice> Invoices { get; } = [];
     public ObservableCollection<Customer> Customers { get; } = [];
@@ -41,6 +45,11 @@ public partial class InvoiceListViewModel : ObservableObject
 
     public bool CanReopen => SelectedInvoice is { Status: InvoiceStatus.Finalized };
 
+    /// <summary>The tagging retry shows for a finalized invoice in API mode: database mode
+    /// cannot tag (read-only), and drafts tag automatically on finalize.</summary>
+    public bool CanTagEntries => SelectedInvoice is { Status: InvoiceStatus.Finalized }
+        && SolidtimeDefaults.FromAppSettings(_settingsRepository.Get()).ConnectionMode == SolidtimeConnectionMode.Api;
+
     /// <summary>False while the editor holds an unsaved new draft; export, delete,
     /// finalize and mark-paid all need a persisted invoice.</summary>
     public bool IsSaved => SelectedInvoice is not null;
@@ -59,12 +68,16 @@ public partial class InvoiceListViewModel : ObservableObject
         IInvoiceRepository invoiceRepository,
         ICustomerRepository customerRepository,
         IBusinessProfileRepository profileRepository,
-        ITaxRepository taxRepository)
+        ITaxRepository taxRepository,
+        ISolidtimeConnector solidtime,
+        ISettingsRepository settingsRepository)
     {
         _invoiceRepository = invoiceRepository;
         _customerRepository = customerRepository;
         _profileRepository = profileRepository;
         _taxRepository = taxRepository;
+        _solidtime = solidtime;
+        _settingsRepository = settingsRepository;
         Load();
         SelectedInvoice = null;
     }
@@ -158,6 +171,7 @@ public partial class InvoiceListViewModel : ObservableObject
             OnPropertyChanged(nameof(IsSaved));
             OnPropertyChanged(nameof(IsSavedDraft));
             OnPropertyChanged(nameof(CanReopen));
+            OnPropertyChanged(nameof(CanTagEntries));
             OnPropertyChanged(nameof(StatusText));
             OnPropertyChanged(nameof(BusinessName));
             SuggestedNumber = IsDraft ? _invoiceRepository.SuggestedInvoiceNumber() : "";
@@ -536,7 +550,7 @@ public partial class InvoiceListViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void FinalizeInvoice()
+    private async Task FinalizeInvoice()
     {
         if (SelectedInvoice is not { Status: InvoiceStatus.Draft } invoice)
         {
@@ -563,6 +577,55 @@ public partial class InvoiceListViewModel : ObservableObject
 
         StatusMessage = $"Finalized as {number}.";
         ReloadAndReselect(invoice.Id);
+
+        // Tag solidtime entries after the finalize commit; a tagging failure leaves the
+        // invoice finalized and the retry action available.
+        if (SelectedInvoice is { } finalized)
+        {
+            var (succeeded, message) = await TagSolidtimeEntriesAsync(finalized);
+            if (message is not null)
+                StatusMessage = succeeded ? message : $"Finalized as {number}. {message}";
+        }
+    }
+
+    /// <summary>Tags the invoice's solidtime entries (API mode only) with "invoiced", the
+    /// assigned invoice number, and the invoice year. Returns the status message (null when
+    /// there is nothing to tag: no mapped entries, or database mode) and whether it succeeded.
+    /// A failure here never undoes the finalize.</summary>
+    private async Task<(bool Succeeded, string? Message)> TagSolidtimeEntriesAsync(Invoice invoice)
+    {
+        var entryIds = invoice.Lines.Select(l => l.SolidtimeEntryId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id!)
+            .Distinct()
+            .ToList();
+        if (entryIds.Count == 0) return (true, null);
+
+        var settings = SolidtimeDefaults.FromAppSettings(_settingsRepository.Get());
+        if (settings.ConnectionMode != SolidtimeConnectionMode.Api) return (true, null);
+
+        var tags = new[] { "invoiced", invoice.Number ?? "", invoice.InvoiceDate.Year.ToString(CultureInfo.InvariantCulture) }
+            .Where(tag => !string.IsNullOrWhiteSpace(tag))
+            .ToList();
+        try
+        {
+            await Task.Run(() => _solidtime.TagEntries(settings, entryIds, tags));
+            return (true, $"Tagged {entryIds.Count} solidtime {(entryIds.Count == 1 ? "entry" : "entries")}.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Tagging solidtime failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Re-runs solidtime tagging for a finalized invoice after a failed automatic
+    /// pass. Tagging merges, so a second run changes nothing.</summary>
+    [RelayCommand]
+    private async Task TagEntries()
+    {
+        if (SelectedInvoice is not { Status: InvoiceStatus.Finalized } invoice) return;
+        var (_, message) = await TagSolidtimeEntriesAsync(invoice);
+        StatusMessage = message ?? "No solidtime entries to tag.";
     }
 
     [RelayCommand]

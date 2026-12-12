@@ -10,17 +10,24 @@ internal sealed class FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessa
 {
     public List<HttpRequestMessage> Requests { get; } = [];
 
+    // The connector disposes each request (and its content) when the call returns; tests read
+    // bodies afterwards, so capture them at send time.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HttpRequestMessage, string> Bodies = new();
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken cancellationToken) =>
         Task.FromResult(Send(request, cancellationToken));
 
     protected override HttpResponseMessage Send(HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
     {
         Requests.Add(request);
+        Bodies.TryAdd(request, request.Content?.ReadAsStringAsync(cancellationToken).Result ?? "");
         return respond(request);
     }
 
     public static string Body(HttpRequestMessage request) =>
-        request.Content is null ? "" : request.Content.ReadAsStringAsync().Result;
+        Bodies.TryGetValue(request, out var body)
+            ? body
+            : request.Content is null ? "" : request.Content.ReadAsStringAsync().Result;
 
     public static HttpResponseMessage Json(HttpStatusCode status, string body) => new(status)
     {
@@ -41,8 +48,11 @@ public class SolidtimeApiConnectorTests
     private static HttpResponseMessage Projects(HttpStatusCode status = HttpStatusCode.OK) => FakeHttpHandler.Json(status,
         """{"data":[{"id":"p1","name":"Website","billable_rate":8500},{"id":"p2","name":"Mobile"}]}""");
 
+    private static HttpResponseMessage Tags() => FakeHttpHandler.Json(HttpStatusCode.OK,
+        """{"data":[{"id":"tag-invoiced","name":"invoiced"}]}""");
+
     private static string EntryJson(string id, long duration, string projectId, string tags = "") =>
-        $$"""{"id":"{{id}}","start":"2026-11-03T14:00:00Z","duration":{{duration}},"description":"Feature {{id}}","project_id":"{{projectId}}","tags":[{{tags}}],"billable":true}""";
+        $$"""{"id":"{{id}}","start":"2026-11-03T14:00:00Z","end":"2026-11-03T16:00:00Z","duration":{{duration}},"description":"Feature {{id}}","project_id":"{{projectId}}","tags":[{{tags}}],"billable":true}""";
 
     [Fact]
     public void TestConnection_Success_ReturnsNull()
@@ -70,9 +80,11 @@ public class SolidtimeApiConnectorTests
     public void RunScript_AppendsApiSuffixToBareOrigin()
     {
         // Hosted solidtime serves v1 under {origin}/api; a bare origin must not 404.
-        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/projects")
-            ? Projects()
-            : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
+        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/tags")
+            ? Tags()
+            : request.RequestUri.AbsolutePath.EndsWith("/projects")
+                ? Projects()
+                : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
 
         new SolidtimeApiConnector(handler).RunScript(ApiSettings with { ApiEndpoint = "https://app.solidtime.io/" });
 
@@ -90,18 +102,23 @@ public class SolidtimeApiConnectorTests
     }
 
     [Fact]
-    public void RunScript_MapsEntriesAndSkipsTaggedAndRatesFallback()
+    public void RunScript_MapsEntriesCarriesIdsAndSkipsOnlyInvoicedTag()
     {
-        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/projects")
-            ? Projects()
-            : FakeHttpHandler.Json(HttpStatusCode.OK,
+        var handler = new FakeHttpHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/tags")) return Tags();
+            if (path.EndsWith("/projects")) return Projects();
+            return FakeHttpHandler.Json(HttpStatusCode.OK,
                 $$"""
                 {"data":[
                     {{EntryJson("e1", 780, "p1")}},
                     {{EntryJson("e2", 3720, "p2")}},
-                    {{EntryJson("e3", 600, "p1", tags: "\"invoiced\"")}}
+                    {{EntryJson("e3", 600, "p1", tags: "\"tag-invoiced\"")}},
+                    {{EntryJson("e4", 600, "p1", tags: "\"tag-other\"")}}
                 ]}
-                """));
+                """);
+        });
         var entries = new SolidtimeApiConnector(handler).RunScript(ApiSettings);
 
         var website = entries.Single(e => e.Description == "Feature e1");
@@ -110,12 +127,16 @@ public class SolidtimeApiConnectorTests
         Assert.Equal(0.25m, website.Hours); // rounded up to the quarter hour
         Assert.Equal("00:13", website.TimeSpent);
         Assert.Equal(85m, website.BillableRate); // the project's rate wins
+        Assert.Equal("e1", website.Id); // the entry id rides along for post-finalize tagging
 
         var mobile = entries.Single(e => e.Description == "Feature e2");
         Assert.Equal("Mobile", mobile.Project);
         Assert.Equal("01:02", mobile.TimeSpent);
         Assert.Null(mobile.BillableRate); // project p2 has no rate; the picker falls back to the customer rate
-        Assert.DoesNotContain(entries, e => e.Description == "Feature e3"); // tagged = already invoiced, dropped
+
+        // Only the "invoiced" tag hides an entry; other tags no longer do.
+        Assert.DoesNotContain(entries, e => e.Description == "Feature e3");
+        Assert.Equal("e4", entries.Single(e => e.Description == "Feature e4").Id);
     }
 
     [Fact]
@@ -124,7 +145,9 @@ public class SolidtimeApiConnectorTests
         // Laravel paginates the project list; a project on page 2 must still name and rate its entries.
         var handler = new FakeHttpHandler(request =>
         {
-            if (!request.RequestUri!.AbsolutePath.EndsWith("/projects"))
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/tags")) return Tags();
+            if (!path.EndsWith("/projects"))
                 return FakeHttpHandler.Json(HttpStatusCode.OK,
                     $$"""{"data":[{{EntryJson("e1", 780, "p1")}},{{EntryJson("e2", 3720, "p2")}}]}""");
             return request.RequestUri!.Query switch
@@ -147,9 +170,11 @@ public class SolidtimeApiConnectorTests
     public void RunScript_UnpagedProjects_Terminates()
     {
         // A server that ignores ?page returns the same list on every request; the loop must stop.
-        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/projects")
-            ? Projects()
-            : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
+        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/tags")
+            ? Tags()
+            : request.RequestUri.AbsolutePath.EndsWith("/projects")
+                ? Projects()
+                : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
 
         var entries = new SolidtimeApiConnector(handler).RunScript(ApiSettings);
 
@@ -161,9 +186,11 @@ public class SolidtimeApiConnectorTests
     public void RunScript_AppliesCustomerRoundingOptions()
     {
         // A customer set to "no rounding" gets exact tracked time.
-        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/projects")
-            ? Projects()
-            : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
+        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/tags")
+            ? Tags()
+            : request.RequestUri.AbsolutePath.EndsWith("/projects")
+                ? Projects()
+                : FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}"""));
 
         var entries = new SolidtimeApiConnector(handler)
             .RunScript(ApiSettings with { RoundingIncrementMinutes = 0 });
@@ -178,11 +205,13 @@ public class SolidtimeApiConnectorTests
             string.Join(",", Enumerable.Range(first, count).Select(i => EntryJson($"e{i}", 780, "p1"))) + "]}";
 
         var handler = new FakeHttpHandler(request =>
-            request.RequestUri!.AbsolutePath.EndsWith("/projects")
-                ? Projects()
-                : request.RequestUri.Query.Contains("offset=0")
-                    ? FakeHttpHandler.Json(HttpStatusCode.OK, Page(0, 500))
-                    : FakeHttpHandler.Json(HttpStatusCode.OK, Page(500, 1)));
+            request.RequestUri!.AbsolutePath.EndsWith("/tags")
+                ? Tags()
+                : request.RequestUri.AbsolutePath.EndsWith("/projects")
+                    ? Projects()
+                    : request.RequestUri.Query.Contains("offset=0")
+                        ? FakeHttpHandler.Json(HttpStatusCode.OK, Page(0, 500))
+                        : FakeHttpHandler.Json(HttpStatusCode.OK, Page(500, 1)));
 
         var entries = new SolidtimeApiConnector(handler).RunScript(ApiSettings);
 
@@ -194,9 +223,11 @@ public class SolidtimeApiConnectorTests
     [Fact]
     public void RunScript_RequestFails_NoEntriesAndErrorReported()
     {
-        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/projects")
-            ? Projects()
-            : FakeHttpHandler.Json(HttpStatusCode.InternalServerError, "{}"));
+        var handler = new FakeHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/tags")
+            ? Tags()
+            : request.RequestUri.AbsolutePath.EndsWith("/projects")
+                ? Projects()
+                : FakeHttpHandler.Json(HttpStatusCode.InternalServerError, "{}"));
 
         var exception = Assert.Throws<InvalidOperationException>(() => new SolidtimeApiConnector(handler).RunScript(ApiSettings));
         Assert.Contains("500", exception.Message);
@@ -227,6 +258,8 @@ public class SolidtimeApiConnectorTests
                 Assert.Contains("refresh_token=refresh-9", FakeHttpHandler.Body(request));
                 return TokenResponse();
             }
+            if (request.RequestUri!.AbsolutePath.EndsWith("/tags"))
+                return Tags();
             if (request.RequestUri!.AbsolutePath.EndsWith("/projects"))
                 return Projects();
             return FakeHttpHandler.Json(HttpStatusCode.OK, $$"""{"data":[{{EntryJson("e1", 780, "p1")}}]}""");
@@ -252,6 +285,8 @@ public class SolidtimeApiConnectorTests
         {
             if (request.RequestUri!.AbsolutePath.EndsWith("/oauth/token"))
                 return TokenResponse();
+            if (request.RequestUri!.AbsolutePath.EndsWith("/tags"))
+                return Tags();
             if (request.RequestUri!.AbsolutePath.EndsWith("/projects"))
             {
                 projectsCalls++;
@@ -276,6 +311,132 @@ public class SolidtimeApiConnectorTests
 
         var exception = Assert.Throws<InvalidOperationException>(() => new SolidtimeApiConnector(handler).RunScript(OAuthSettings));
         Assert.Contains("Re-authentication required", exception.Message);
+    }
+
+    // --- TagEntries (write path) ---
+
+    /// <summary>Shared mock: GET /tags serves the invoiced tag (plus any extra names), POST /tags
+    /// creates and records, GET /time-entries serves the given entries, PUT/PATCH succeed.</summary>
+    private static FakeHttpHandler TagHandler(string entriesJson, List<string>? created = null,
+        Func<string, HttpResponseMessage>? onPut = null, HttpResponseMessage? patchResponse = null) =>
+        new(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/tags") && request.Method == HttpMethod.Get)
+                return Tags();
+            if (path.EndsWith("/tags") && request.Method == HttpMethod.Post)
+            {
+                var name = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(request)).RootElement
+                    .GetProperty("name").GetString()!;
+                created?.Add(name);
+                return FakeHttpHandler.Json(HttpStatusCode.Created,
+                    """{"data":{"id":"tag-NAME","name":"NAME"}}""".Replace("NAME", name));
+            }
+            if (request.Method == HttpMethod.Put)
+                return onPut?.Invoke(path) ?? FakeHttpHandler.Json(HttpStatusCode.OK, """{"data":{}}""");
+            if (request.Method == HttpMethod.Patch)
+                return patchResponse ?? FakeHttpHandler.Json(HttpStatusCode.OK, """{"success":["e1","e2"],"error":[]}""");
+            return FakeHttpHandler.Json(HttpStatusCode.OK, entriesJson);
+        });
+
+    private static string Entries(params string[] json) => $$"""{"data":[{{string.Join(",", json)}}]}""";
+
+    [Fact]
+    public void TagEntries_CreatesMissingTagsAndMergesExistingOnes()
+    {
+        var created = new List<string>();
+        var handler = TagHandler(
+            Entries(EntryJson("e1", 780, "p1", tags: "\"tag-other\""), EntryJson("e2", 600, "p1")),
+            created);
+
+        new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e2"], ["invoiced", "Invoice00001", "2026"]);
+
+        Assert.Equal(["Invoice00001", "2026"], created); // "invoiced" already existed
+        var puts = handler.Requests.Where(r => r.Method == HttpMethod.Put).ToList();
+        Assert.Equal(2, puts.Count); // differing merged lists rule out the bulk form
+        var e1Tags = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(puts[0])).RootElement
+            .GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Contains("tag-other", e1Tags); // merged, not replaced
+        Assert.Contains("tag-invoiced", e1Tags);
+        Assert.Equal(4, e1Tags.Count);
+        var e2Tags = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(puts[1])).RootElement
+            .GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Equal(3, e2Tags.Count);
+        // start/end ride along: the API's update request requires them.
+        var e1Body = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(puts[0])).RootElement;
+        Assert.Equal("2026-11-03T14:00:00Z", e1Body.GetProperty("start").GetString());
+        Assert.Equal("2026-11-03T16:00:00Z", e1Body.GetProperty("end").GetString());
+    }
+
+    [Fact]
+    public void TagEntries_UsesBulkPatchWhenMergesAreIdentical()
+    {
+        var handler = TagHandler(Entries(EntryJson("e1", 780, "p1"), EntryJson("e2", 600, "p1")));
+
+        new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e2"], ["invoiced"]);
+
+        var patch = Assert.Single(handler.Requests, r => r.Method == HttpMethod.Patch);
+        var body = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(patch)).RootElement;
+        Assert.Equal(["e1", "e2"], body.GetProperty("ids").EnumerateArray().Select(i => i.GetString()));
+        Assert.Equal(["tag-invoiced"], body.GetProperty("changes").GetProperty("tags")
+            .EnumerateArray().Select(t => t.GetString()));
+        Assert.DoesNotContain(handler.Requests, r => r.Method == HttpMethod.Put); // one request per invoice
+    }
+
+    [Fact]
+    public void TagEntries_ReTaggingIsIdempotent()
+    {
+        // Entries already carry the tags (plus their own): the merge adds nothing and the
+        // resent lists carry no duplicates.
+        var e1Tags = "\"tag-invoiced\",\"tag-Invoice00001\",\"tag-2026\",\"tag-a\"";
+        var e2Tags = "\"tag-invoiced\",\"tag-Invoice00001\",\"tag-2026\"";
+        var handler = TagHandler(Entries(EntryJson("e1", 780, "p1", tags: e1Tags), EntryJson("e2", 600, "p1", tags: e2Tags)));
+
+        new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e2"], ["invoiced", "Invoice00001", "2026"]);
+
+        var puts = handler.Requests.Where(r => r.Method == HttpMethod.Put).ToList(); // differing lists → per-entry
+        Assert.Equal(2, puts.Count);
+        var e1 = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(puts[0])).RootElement
+            .GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Equal(4, e1.Count); // the entry's own tag survived, nothing was added twice
+        Assert.Equal(e1.Distinct().Count(), e1.Count);
+        var e2 = System.Text.Json.JsonDocument.Parse(FakeHttpHandler.Body(puts[1])).RootElement
+            .GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Equal(3, e2.Count);
+        Assert.Equal(e2.Distinct().Count(), e2.Count);
+    }
+
+    [Fact]
+    public void TagEntries_PerEntryFailureIsSurfacedAndOthersStillTagged()
+    {
+        // Bulk refused (older server) → per-entry PUT fallback; one entry fails, the other proceeds.
+        var handler = TagHandler(
+            Entries(EntryJson("e1", 780, "p1"), EntryJson("e2", 600, "p1")),
+            patchResponse: FakeHttpHandler.Json(HttpStatusCode.UnprocessableEntity, """{"message":"bulk unsupported"}"""),
+            onPut: path => path.EndsWith("/e1")
+                ? FakeHttpHandler.Json(HttpStatusCode.UnprocessableEntity, """{"message":"Tag not found"}""")
+                : FakeHttpHandler.Json(HttpStatusCode.OK, """{"data":{}}"""));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e2"], ["invoiced"]));
+
+        Assert.Contains("e1", exception.Message);
+        Assert.Contains("Tag not found", exception.Message);
+        Assert.Equal(2, handler.Requests.Count(r => r.Method == HttpMethod.Put)); // e2 was still attempted
+    }
+
+    [Fact]
+    public void TagEntries_MissingEntryIsReported()
+    {
+        var handler = TagHandler(
+            Entries(EntryJson("e1", 780, "p1")),
+            patchResponse: FakeHttpHandler.Json(HttpStatusCode.UnprocessableEntity, "{}"));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e9"], ["invoiced"]));
+
+        Assert.Contains("e9: not found", exception.Message);
+        Assert.Single(handler.Requests, r => r.Method == HttpMethod.Put); // e1 still tagged
     }
 }
 

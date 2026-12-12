@@ -23,6 +23,8 @@ public sealed class FakeSolidtimeConnector : ISolidtimeConnector
     public System.Exception? ScriptError { get; set; }
     public SolidtimeSettings? LastTested { get; private set; }
     public SolidtimeSettings? LastScript { get; private set; }
+    public System.Exception? TagError { get; set; }
+    public List<(SolidtimeSettings Settings, IReadOnlyList<string> EntryIds, IReadOnlyList<string> TagNames)> TagCalls { get; } = [];
 
     public string? TestConnection(SolidtimeSettings settings)
     {
@@ -35,5 +37,11 @@ public sealed class FakeSolidtimeConnector : ISolidtimeConnector
         LastScript = settings;
         if (ScriptError is not null) throw ScriptError;
         return ScriptResult;
+    }
+
+    public void TagEntries(SolidtimeSettings settings, IReadOnlyList<string> entryIds, IReadOnlyList<string> tagNames)
+    {
+        TagCalls.Add((settings, entryIds, tagNames));
+        if (TagError is not null) throw TagError;
     }
 }

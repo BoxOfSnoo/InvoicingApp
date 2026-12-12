@@ -20,6 +20,7 @@
     <x:String x:Key="IconLock">M5 11h14v9H5zM8 11V7a4 4 0 0 1 8 0v4</x:String>
     <x:String x:Key="IconCheck">M4 12l5 5L20 6</x:String>
     <x:String x:Key="IconUndo">M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3</x:String>
+    <x:String x:Key="IconTag">M4 4h7.2L21 13.8 13.8 21 4 11.2V4zM8.5 8.4h.01</x:String>
     <x:String x:Key="IconTrash">M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6</x:String>
     <x:String x:Key="IconDoc">M6 2h8l4 4v16H6zM14 2v4h4M12 11v6M9 14l3 3 3-3</x:String>
     <x:String x:Key="IconGrid">M4 4h16v16H4zM4 10h16M4 16h16M10 4v16</x:String>
@@ -85,6 +86,14 @@
                     Stroke="{Binding CanReopen, Converter={StaticResource EnabledColor}, ConverterParameter=#EF6C00}"
                     Data="{Binding Source={StaticResource IconUndo}, Converter={StaticResource GeometryString}}" />
               <TextBlock Text="Reopen" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding TagEntriesCommand}" IsVisible="{Binding CanTagEntries}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                    Stroke="{Binding CanTagEntries, Converter={StaticResource EnabledColor}, ConverterParameter=#AD1457}"
+                    Data="{Binding Source={StaticResource IconTag}, Converter={StaticResource GeometryString}}" />
+              <TextBlock Text="Tag entries" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Button Click="OnDeleteInvoice" IsEnabled="{Binding IsSavedDraft}">

@@ -50,6 +50,20 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Line_SolidtimeEntryId_RoundTrips()
+    {
+        // Migration 015: imported lines keep their solidtime entry id across save/reload,
+        // through both the single-invoice and the all-invoices read paths.
+        var customerId = NewCustomer("Acme").Id;
+        var invoice = NewDraft(customerId, ("Work", 1, 10));
+        invoice.Lines[0].SolidtimeEntryId = "entry-42";
+        Invoices.Update(invoice);
+
+        Assert.Equal("entry-42", Invoices.Get(invoice.Id).Lines.Single().SolidtimeEntryId);
+        Assert.Equal("entry-42", Invoices.GetAll().Single().Lines.Single().SolidtimeEntryId);
+    }
+
+    [Fact]
     public void Tax_RegistrationLabelAndAlwaysShow_RoundTrip()
     {
         var tax = new TaxDefinition { Name = "HST", Rate = 0.13m, Registration = "RT0001", RegistrationLabel = "GST/HST", AlwaysShowOnInvoice = true };

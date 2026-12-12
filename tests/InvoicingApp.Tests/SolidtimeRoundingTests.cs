@@ -39,6 +39,22 @@ public class SolidtimeRoundingTests
         Assert.Equal("someday – Chat", lines[2].Description);
     }
 
+    [Fact]
+    public void Projection_ChildLinesCarrySolidtimeEntryId()
+    {
+        // Child lines keep the entry id for post-finalize tagging; summaries never carry one.
+        var entries = new[]
+        {
+            new SolidtimeEntry("Website", "Oct 27", 2m, "Endpoint work", "02:00", 85m, "entry-1"),
+            new SolidtimeEntry("Website", "Oct 28", 1m, "Chat", "01:00", 85m),
+        };
+        var lines = SolidtimeProjection.ToLines(entries, 85m);
+
+        Assert.Null(lines[0].SolidtimeEntryId); // summary
+        Assert.Equal("entry-1", lines[1].SolidtimeEntryId);
+        Assert.Null(lines[2].SolidtimeEntryId); // entry without an id stays untaggable
+    }
+
     // Audit #7: a "Mon DD" date that falls after today (e.g. December entries pulled in January)
     // gets its year clamped back instead of landing in the future. Tomorrow's date keeps the test
     // valid in any month; only the year is clamped, so month/day must survive.

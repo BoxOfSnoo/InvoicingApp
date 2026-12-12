@@ -97,7 +97,8 @@ public class ReportsViewModelTests
         var invoices = new InvoiceListViewModel(
             new Fakes.FakeInvoiceRepository(new Fakes.FakeCustomerRepository(), new Fakes.FakeTaxRepository()),
             new Fakes.FakeCustomerRepository(), new FakeBusinessProfileRepository(),
-            new Fakes.FakeTaxRepository());
+            new Fakes.FakeTaxRepository(), new Fakes.FakeSolidtimeConnector(),
+            new Fakes.FakeSettingsRepository());
         var mw = new MainWindowViewModel(invoices, reports, null!, null!, null!);
 
         mw.SelectedNavItem = mw.NavItems[1];   // Reports

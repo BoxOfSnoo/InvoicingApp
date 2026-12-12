@@ -4,14 +4,16 @@ using System.Globalization;
 
 namespace InvoicingApp.Core;
 
-/// <summary>One unbilled time entry as returned by the extraction script. Columns are read by name; extras are ignored.</summary>
+/// <summary>One unbilled time entry as returned by the extraction script. Columns are read by name; extras are ignored.
+/// Id is the solidtime time-entry id when the source provides one; null leaves the entry untaggable.</summary>
 public sealed record SolidtimeEntry(
     string Project,
     string TaskDate,
     decimal Hours,
     string Description,
     string TimeSpent,
-    decimal? BillableRate);
+    decimal? BillableRate,
+    string? Id = null);
 
 public enum SolidtimeConnectionMode { Database, Api }
 
@@ -42,17 +44,25 @@ public interface ISolidtimeConnector
 
     /// <summary>Runs the extraction script. Throws InvalidOperationException when the script fails or returns unexpected columns.</summary>
     IReadOnlyList<SolidtimeEntry> RunScript(SolidtimeSettings settings);
+
+    /// <summary>Applies tag names to time entries, merged with each entry's existing tags (API mode only —
+    /// the database connector refuses). Throws InvalidOperationException when entries or tags cannot be applied.</summary>
+    void TagEntries(SolidtimeSettings settings, IReadOnlyList<string> entryIds, IReadOnlyList<string> tagNames);
 }
 
 public static class SolidtimeDefaults
 {
     /// <summary>Editable default extraction script. Must return columns BY NAME:
-    /// project, task_date, hours_decimal, description, time_spent, billable_rate.
-    /// Unbilled = billable entries with empty tags; you tag entries in solidtime after invoicing.
+    /// project, task_date, hours_decimal, description, time_spent, billable_rate, and optionally
+    /// solidtime_id (the time-entry id, used to tag entries after invoicing).
+    /// Unbilled = billable entries WITHOUT the "invoiced" tag: the app tags entries with
+    /// "invoiced" + the invoice number + the invoice year after finalization (API mode), so any
+    /// other tagging (e.g. project labels) no longer hides an entry.
     /// Replace with your own script in Settings if your solidtime schema differs.</summary>
     public const string Script = """
         SELECT
             p.name AS project,
+            te.id AS solidtime_id,
             to_char(te.start, 'Mon DD') AS task_date,
             -- quarter-hour ceiling with 5-minute grace
             CEILING((EXTRACT(EPOCH FROM (te."end" - te.start)) / 60.0 - 5) / 15.0) / 4.0 AS hours_decimal,
@@ -62,7 +72,11 @@ public static class SolidtimeDefaults
         FROM time_entries te
         JOIN projects p ON p.id = te.project_id
         WHERE te.is_billable
-          AND te.tags = '[]'::jsonb
+          AND NOT EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements_text(te.tags) AS entry_tag(tag_id)
+              JOIN tags ON tags.id::text = entry_tag.tag_id
+              WHERE tags.name = 'invoiced')
         ORDER BY p.name, te.start;
         """;
 
@@ -148,6 +162,8 @@ public static class SolidtimeProjection
                     Quantity = entry.Hours,
                     UnitPrice = entry.BillableRate ?? customerRate,
                     Level = 1,
+                    // Only child lines carry the entry id; the summary line has no single entry to tag.
+                    SolidtimeEntryId = entry.Id,
                 };
                 // TaskDate is a "Mon DD" string without a year; the entry's year is unknown
                 // to the extraction script, so the current year is assumed — clamped back one

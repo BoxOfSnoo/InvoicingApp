@@ -9,7 +9,16 @@ namespace InvoicingApp.Tests;
 
 public class InvoiceListViewModelTests
 {
-    private static (InvoiceListViewModel Vm, FakeInvoiceRepository Invoices, FakeCustomerRepository Customers, FakeBusinessProfileRepository Profile, int HstId) Create()
+    private sealed record Harness(
+        InvoiceListViewModel Vm,
+        FakeInvoiceRepository Invoices,
+        FakeCustomerRepository Customers,
+        FakeBusinessProfileRepository Profile,
+        int HstId,
+        FakeSolidtimeConnector Solidtime,
+        FakeSettingsRepository Settings);
+
+    private static Harness CreateHarness()
     {
         var customers = new FakeCustomerRepository();
         var profile = new FakeBusinessProfileRepository { Stored = new BusinessProfile { Name = "Test Biz" } };
@@ -17,8 +26,16 @@ public class InvoiceListViewModelTests
         taxes.Add(new TaxDefinition { Name = "HST", Rate = 0.13m });
         var hstId = taxes.GetAll().Single().Id;
         var invoices = new FakeInvoiceRepository(customers, taxes);
-        var vm = new InvoiceListViewModel(invoices, customers, profile, taxes);
-        return (vm, invoices, customers, profile, hstId);
+        var solidtime = new FakeSolidtimeConnector();
+        var settings = new FakeSettingsRepository();
+        var vm = new InvoiceListViewModel(invoices, customers, profile, taxes, solidtime, settings);
+        return new Harness(vm, invoices, customers, profile, hstId, solidtime, settings);
+    }
+
+    private static (InvoiceListViewModel Vm, FakeInvoiceRepository Invoices, FakeCustomerRepository Customers, FakeBusinessProfileRepository Profile, int HstId) Create()
+    {
+        var h = CreateHarness();
+        return (h.Vm, h.Invoices, h.Customers, h.Profile, h.HstId);
     }
 
     private static Customer AddCustomer(FakeCustomerRepository repo, string name = "Acme", int hstId = 0) =>
@@ -91,7 +108,8 @@ public class InvoiceListViewModelTests
         invoices.Add(draft);
 
         var vm = new InvoiceListViewModel(invoices, customers,
-            new InvoicingApp.Data.SqliteBusinessProfileRepository(db), taxes);
+            new InvoicingApp.Data.SqliteBusinessProfileRepository(db), taxes,
+            new FakeSolidtimeConnector(), new FakeSettingsRepository());
         vm.SelectedInvoice = invoices.Get(draft.Id);
         Assert.NotNull(vm.SelectedInvoice);
         Assert.Single(vm.Lines);
@@ -141,7 +159,8 @@ public class InvoiceListViewModelTests
         var customer = new Customer { Name = "Acme", HourlyRate = 85m };
         customers.Add(customer);
         var vm = new InvoiceListViewModel(invoices, customers,
-            new InvoicingApp.Data.SqliteBusinessProfileRepository(db), taxes);
+            new InvoicingApp.Data.SqliteBusinessProfileRepository(db), taxes,
+            new FakeSolidtimeConnector(), new FakeSettingsRepository());
 
         // First draft: one line.
         vm.SelectedCustomer = customer;
@@ -227,7 +246,8 @@ public class InvoiceListViewModelTests
         var taxes = new FakeTaxRepository();
         var invoices = new FakeInvoiceRepository(customers, taxes);
         var vm = new InvoiceListViewModel(invoices, customers,
-            new FakeBusinessProfileRepository(), taxes);
+            new FakeBusinessProfileRepository(), taxes,
+            new FakeSolidtimeConnector(), new FakeSettingsRepository());
         var customer = new Customer { Name = "Acme" };
         customers.Add(customer);
         var invoice = new Invoice { CustomerId = customer.Id, InvoiceDate = new DateOnly(2026, 12, 1) };
@@ -531,6 +551,96 @@ public class InvoiceListViewModelTests
 
         Assert.Contains("already exists", vm.StatusMessage);
         Assert.Equal(InvoiceStatus.Draft, invoices.Get(invoice.Id).Status);
+    }
+
+    [Fact]
+    public async Task Finalize_WithSolidtimeIds_TagsEntriesWithInvoicedNumberAndYear()
+    {
+        var h = CreateHarness();
+        h.Settings.Stored.SolidtimeConnectionType = "api";
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        invoice.Lines.Add(new InvoiceLine { Description = "Work", Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
+        h.Invoices.Update(invoice);
+        h.Vm.SelectedInvoice = h.Invoices.Get(invoice.Id);
+
+        await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
+
+        var call = Assert.Single(h.Solidtime.TagCalls);
+        Assert.Equal(["entry-1"], call.EntryIds);
+        Assert.Equal(["invoiced", "Invoice00001", "2026"], call.TagNames); // invoice date year
+        Assert.Contains("Tagged 1 solidtime entry", h.Vm.StatusMessage);
+        Assert.Equal(InvoiceStatus.Finalized, h.Invoices.Get(invoice.Id).Status);
+        Assert.True(h.Vm.CanTagEntries); // retry stays available in API mode
+    }
+
+    [Fact]
+    public async Task Finalize_TaggingFailure_LeavesInvoiceFinalized()
+    {
+        var h = CreateHarness();
+        h.Settings.Stored.SolidtimeConnectionType = "api";
+        h.Solidtime.TagError = new InvalidOperationException("500 Internal Server Error");
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        invoice.Lines.Add(new InvoiceLine { Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
+        h.Invoices.Update(invoice);
+        h.Vm.SelectedInvoice = h.Invoices.Get(invoice.Id);
+
+        await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
+
+        Assert.Equal(InvoiceStatus.Finalized, h.Invoices.Get(invoice.Id).Status); // finalize stands
+        Assert.Contains("Finalized as Invoice00001", h.Vm.StatusMessage);
+        Assert.Contains("Tagging solidtime failed", h.Vm.StatusMessage);
+    }
+
+    [Fact]
+    public async Task Finalize_NoSolidtimeIds_NoTagging()
+    {
+        var h = CreateHarness();
+        h.Settings.Stored.SolidtimeConnectionType = "api";
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        invoice.Lines.Add(new InvoiceLine { Quantity = 1, UnitPrice = 85 }); // no entry id
+        h.Invoices.Update(invoice);
+        h.Vm.SelectedInvoice = h.Invoices.Get(invoice.Id);
+
+        await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
+
+        Assert.Empty(h.Solidtime.TagCalls);
+        Assert.Equal("Finalized as Invoice00001.", h.Vm.StatusMessage);
+    }
+
+    [Fact]
+    public async Task Finalize_DatabaseMode_NoTagging()
+    {
+        var h = CreateHarness(); // default settings: database mode
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        invoice.Lines.Add(new InvoiceLine { Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
+        h.Invoices.Update(invoice);
+        h.Vm.SelectedInvoice = h.Invoices.Get(invoice.Id);
+
+        await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
+
+        Assert.Empty(h.Solidtime.TagCalls);
+        Assert.False(h.Vm.CanTagEntries); // database mode cannot tag
+    }
+
+    [Fact]
+    public async Task TagEntries_RetryAfterFailure_TagsTheEntries()
+    {
+        var h = CreateHarness();
+        h.Settings.Stored.SolidtimeConnectionType = "api";
+        h.Solidtime.TagError = new InvalidOperationException("500 Internal Server Error");
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        invoice.Lines.Add(new InvoiceLine { Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
+        h.Invoices.Update(invoice);
+        h.Vm.SelectedInvoice = h.Invoices.Get(invoice.Id);
+        await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
+        Assert.Contains("Tagging solidtime failed", h.Vm.StatusMessage);
+
+        h.Solidtime.TagError = null;
+        await h.Vm.TagEntriesCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, h.Solidtime.TagCalls.Count); // the retry re-ran the same call
+        Assert.Equal(["entry-1"], h.Solidtime.TagCalls[1].EntryIds);
+        Assert.Contains("Tagged 1 solidtime entry", h.Vm.StatusMessage);
     }
 
     [Fact]

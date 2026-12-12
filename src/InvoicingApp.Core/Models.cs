@@ -93,6 +93,9 @@ public partial class InvoiceLine : ObservableObject
 {
     public int Id { get; set; }
     public int InvoiceId { get; set; }
+    /// <summary>solidtime time-entry id when the line came from a solidtime import; null otherwise.
+    /// Provenance for post-finalize tagging; never edited in the UI.</summary>
+    public string? SolidtimeEntryId { get; set; }
     [ObservableProperty] public partial string Description { get; set; } = "";
     [ObservableProperty] public partial decimal Quantity { get; set; }
     [ObservableProperty] public partial decimal UnitPrice { get; set; }
