@@ -38,7 +38,7 @@ public sealed class InvoiceTax
     public decimal Amount { get; set; }
 
     /// <summary>Display label with the rate spelled out, e.g. "HST (13%)".</summary>
-    public string Label => $"{Name} ({Rate * 100:0.##}%)";
+    public string Label => $"{Name} ({Rate * 100:0.###}%)";
 }
 
 /// <summary>Rounding direction applied to tracked time entries.</summary>
