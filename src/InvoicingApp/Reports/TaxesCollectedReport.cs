@@ -41,6 +41,8 @@ public sealed class TaxesCollectedReport : IReport
         var definitions = _taxes.GetAll();
 
         var selected = _invoices.GetAll()
+            // Only issued invoices carry a tax snapshot; drafts would leak live customer taxes.
+            .Where(i => i.Status != InvoiceStatus.Draft)
             .OrderBy(i => i.InvoiceDate)
             .Where(i => customer == "" || customersById[i.CustomerId].Name == customer)
             .Where(i => year == "" || i.InvoiceDate.Year.ToString() == year)
@@ -76,7 +78,7 @@ public sealed class TaxesCollectedReport : IReport
             var customerOf = customersById[invoice.CustomerId];
             var row = new List<object>
             {
-                invoice.Number ?? "(draft)",
+                invoice.Number ?? "",
                 invoice.InvoiceDate.ToString("yyyy-MM-dd"),
                 customerOf.Name,
             };

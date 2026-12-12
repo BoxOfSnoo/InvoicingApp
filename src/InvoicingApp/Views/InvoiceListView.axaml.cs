@@ -260,6 +260,9 @@ public partial class InvoiceListView : UserControl
             with { RoundingIncrementMinutes = customer.RoundingIncrementMinutes, RoundingDirection = customer.RoundingDirection };
 
         var dialogViewModel = new SolidtimePickerViewModel(connector, settings, customer.HourlyRate);
+        // Load before opening the dialog: the query runs off the UI thread (see LoadAsync),
+        // so the app stays responsive; the dialog then opens with entries or the error.
+        await dialogViewModel.LoadAsync();
         var dialog = new SolidtimePickerDialog { DataContext = dialogViewModel };
         var lines = await dialog.ShowDialog<System.Collections.Generic.IReadOnlyList<InvoiceLine>>(owner);
         if (lines is { Count: > 0 })

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using InvoicingApp.Core;
 using InvoicingApp.Core.ViewModels;
 using InvoicingApp.Tests.Fakes;
@@ -34,7 +35,7 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void Save_RoundTripsApiSettingsAndTestsApiConnection()
+    public async Task Save_RoundTripsApiSettingsAndTestsApiConnection()
     {
         var (vm, repo, connector) = Create();
         vm.UseApi = true;
@@ -44,7 +45,7 @@ public class SettingsViewModelTests
         vm.OAuthClientId = "client-9";
         vm.OAuthOrganizationId = "org-1";
 
-        vm.TestConnectionCommand.Execute(null);
+        await vm.TestConnectionCommand.ExecuteAsync(null);
 
         var stored = repo.Get();
         Assert.Equal("api", stored.SolidtimeConnectionType);
@@ -74,7 +75,7 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void TestConnection_TokenMode_DiscoversAndSavesOrganization()
+    public async Task TestConnection_TokenMode_DiscoversAndSavesOrganization()
     {
         // Token mode needs an organization id but the user never types one:
         // Test Connection lists the token's organizations and auto-picks a single one.
@@ -88,7 +89,7 @@ public class SettingsViewModelTests
         vm.ApiEndpoint = "https://app.solidtime.io";
         vm.ApiToken = "tok";
 
-        vm.TestConnectionCommand.Execute(null);
+        await vm.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.Equal("Connection succeeded.", vm.StatusMessage);
         var organization = Assert.Single(vm.Organizations);
@@ -136,25 +137,25 @@ public class SettingsViewModelTests
     }
 
     [Fact]
-    public void TestConnection_Failure_ReportedCleanly()
+    public async Task TestConnection_Failure_ReportedCleanly()
     {
         var (vm, _, connector) = Create();
         connector.TestError = "password authentication failed";
         vm.Host = "h"; vm.Database = "d"; vm.User = "u"; vm.Password = "wrong";
 
-        vm.TestConnectionCommand.Execute(null);
+        await vm.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.Contains("password authentication failed", vm.StatusMessage);
         Assert.StartsWith("Connection failed:", vm.StatusMessage);
     }
 
     [Fact]
-    public void TestConnection_Success_PersistsSettingsFirst()
+    public async Task TestConnection_Success_PersistsSettingsFirst()
     {
         var (vm, repo, connector) = Create();
         vm.Host = "h"; vm.Database = "d"; vm.User = "u";
 
-        vm.TestConnectionCommand.Execute(null);
+        await vm.TestConnectionCommand.ExecuteAsync(null);
 
         Assert.Equal("Connection succeeded.", vm.StatusMessage);
         Assert.Equal("h", repo.Get().SolidtimeHost);
@@ -172,32 +173,34 @@ public class SolidtimePickerViewModelTests
         new(connector, new SolidtimeSettings("h", 5432, "d", "u", "p", "SELECT 1"), customerRate: 90m);
 
     [Fact]
-    public void Load_ListsAllReturnedEntries()
+    public async Task Load_ListsAllReturnedEntries()
     {
         var connector = new FakeSolidtimeConnector();
         connector.ScriptResult = Enumerable.Range(0, 12)
             .Select(i => Entry($"task {i}", 1.5m, 85m)).ToList();
         var vm = Create(connector);
+        await vm.LoadAsync();
 
         Assert.Equal(12, vm.Entries.Count);
         Assert.Contains("12", vm.StatusMessage);
     }
 
     [Fact]
-    public void Load_QueryError_NoEntriesAddedAndErrorShown()
+    public async Task Load_QueryError_NoEntriesAddedAndErrorShown()
     {
         var connector = new FakeSolidtimeConnector
         {
             ScriptError = new System.InvalidOperationException("relation does not exist"),
         };
         var vm = Create(connector);
+        await vm.LoadAsync();
 
         Assert.Empty(vm.Entries);
         Assert.Contains("relation does not exist", vm.StatusMessage);
     }
 
     [Fact]
-    public void BuildSelectedLines_SingleSummaryLineFromEntries()
+    public async Task BuildSelectedLines_SingleSummaryLineFromEntries()
     {
         var connector = new FakeSolidtimeConnector();
         connector.ScriptResult =
@@ -208,6 +211,7 @@ public class SolidtimePickerViewModelTests
             Entry("Feature D", 1m, 85m),   // not selected
         ];
         var vm = Create(connector);
+        await vm.LoadAsync();
         vm.Entries[0].IsSelected = true;
         vm.Entries[1].IsSelected = true;
         vm.Entries[2].IsSelected = true;
@@ -232,17 +236,18 @@ public class SolidtimePickerViewModelTests
     }
 
     [Fact]
-    public void BuildSelectedLines_NoSelection_ReturnsEmpty()
+    public async Task BuildSelectedLines_NoSelection_ReturnsEmpty()
     {
         var connector = new FakeSolidtimeConnector();
         connector.ScriptResult = [Entry("Feature A", 4m, 85m)];
         var vm = Create(connector);
+        await vm.LoadAsync();
 
         Assert.Empty(vm.BuildSelectedLines());
     }
 
     [Fact]
-    public void BuildSelectedLines_MixedProjects_SplitsIntoOneSummaryPerProject()
+    public async Task BuildSelectedLines_MixedProjects_SplitsIntoOneSummaryPerProject()
     {
         var connector = new FakeSolidtimeConnector();
         connector.ScriptResult =
@@ -251,6 +256,7 @@ public class SolidtimePickerViewModelTests
             new SolidtimeEntry("Mobile app", "Nov 04", 3m, "B", "02:00", 60m),
         ];
         var vm = Create(connector);
+        await vm.LoadAsync();
         vm.Entries[0].IsSelected = true;
         vm.Entries[1].IsSelected = true;
 

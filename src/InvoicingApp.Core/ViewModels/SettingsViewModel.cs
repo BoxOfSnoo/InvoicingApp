@@ -191,7 +191,7 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void TestConnection()
+    private async Task TestConnectionAsync()
     {
         if (!Validate(out var port))
             return;
@@ -202,7 +202,8 @@ public partial class SettingsViewModel : ObservableObject
         {
             try
             {
-                var organizations = _oauth.GetOrganizations(ApiEndpoint.Trim(), ApiToken.Trim());
+                // Network calls stay off the UI thread so the window doesn't freeze.
+                var organizations = await Task.Run(() => _oauth.GetOrganizations(ApiEndpoint.Trim(), ApiToken.Trim()));
                 if (organizations.Count == 0)
                 {
                     StatusMessage = "This solidtime account belongs to no organizations.";
@@ -220,7 +221,7 @@ public partial class SettingsViewModel : ObservableObject
 
         // Tests the saved settings so the tested state is the persisted state.
         SaveCommand.Execute(null);
-        var error = _solidtime.TestConnection(CurrentSettings(port));
+        var error = await Task.Run(() => _solidtime.TestConnection(CurrentSettings(port)));
         if (error is not null)
         {
             StatusMessage = $"Connection failed: {error}";

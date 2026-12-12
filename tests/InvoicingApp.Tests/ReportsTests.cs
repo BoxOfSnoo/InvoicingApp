@@ -123,8 +123,12 @@ public class ReportsTests
     public void TaxesCollected_DynamicColumnsPerTaxWithTotalsRow()
     {
         var (customers, invoices, taxes, _, _, _) = Seed();
-        invoices.Add(Draft(1, new DateOnly(2026, 2, 1), 1, 100));   // Acme HST 13.00
-        invoices.Add(Draft(2, new DateOnly(2026, 3, 1), 1, 200)); // Beta GST 10 + PST 14
+        var acme = Draft(1, new DateOnly(2026, 2, 1), 1, 100);   // Acme HST 13.00
+        var beta = Draft(2, new DateOnly(2026, 3, 1), 1, 200); // Beta GST 10 + PST 14
+        invoices.Add(acme);
+        invoices.Add(beta);
+        invoices.Finalize(acme.Id);
+        invoices.Finalize(beta.Id);
         var report = new TaxesCollectedReport(invoices, customers, taxes);
 
         var result = report.Run(NoFilters());
@@ -153,6 +157,23 @@ public class ReportsTests
     }
 
     [Fact]
+    public void TaxesCollected_ExcludesDraftInvoices()
+    {
+        var (customers, invoices, taxes, _, _, _) = Seed();
+        var draft = Draft(1, new DateOnly(2026, 3, 1), 1, 100);
+        var issued = Draft(1, new DateOnly(2026, 2, 1), 1, 200);
+        invoices.Add(draft);
+        invoices.Add(issued);
+        invoices.Finalize(issued.Id);
+
+        var result = new TaxesCollectedReport(invoices, customers, taxes).Run(NoFilters());
+
+        // Only the finalized invoice appears, plus the totals row.
+        Assert.Equal(2, result.Rows.Count);
+        Assert.Equal("Total", (string)result.Rows[^1][0]);
+    }
+
+    [Fact]
     public void TaxesCollected_UsesFinalizedSnapshotEvenIfCustomerTaxesChange()
     {
         var (customers, invoices, taxes, hstId, _, _) = Seed();
@@ -164,6 +185,8 @@ public class ReportsTests
 
         var result = new TaxesCollectedReport(invoices, customers, taxes).Run(NoFilters());
 
+        // One finalized invoice row plus the totals row.
+        Assert.Equal(2, result.Rows.Count);
         // Snapshot wins: GST 10 + PST 14, not HST 13% of 200.
         Assert.Equal("GST", (string)result.Rows[0][3]);
         Assert.Equal(10.00m, (decimal)result.Rows[0][4]);
@@ -175,7 +198,9 @@ public class ReportsTests
     public void TaxesCollected_PdfSmoke()
     {
         var (customers, invoices, taxes, _, _, _) = Seed();
-        invoices.Add(Draft(1, new DateOnly(2026, 2, 1), 1, 100));
+        var invoice = Draft(1, new DateOnly(2026, 2, 1), 1, 100);
+        invoices.Add(invoice);
+        invoices.Finalize(invoice.Id);
         var report = new TaxesCollectedReport(invoices, customers, taxes);
         var path = TempPath(".pdf");
 
@@ -189,7 +214,9 @@ public class ReportsTests
     public void BothReports_ExportAllThreeFormats()
     {
         var (customers, invoices, taxes, _, _, _) = Seed();
-        invoices.Add(Draft(1, new DateOnly(2026, 2, 1), 1, 100));
+        var invoice = Draft(1, new DateOnly(2026, 2, 1), 1, 100);
+        invoices.Add(invoice);
+        invoices.Finalize(invoice.Id);
         IReport[] reports =
         [
             new InvoiceListingReport(invoices, customers, taxes),
@@ -214,5 +241,21 @@ public class ReportsTests
             Assert.Equal("Number,Date,Customer", string.Join(",", csvLines[1].Split(',')[..3]));
             Assert.True(csvLines.Length >= 3, $"{report.Title} csv rows");
         }
+    }
+
+    [Fact]
+    public void WriteCsv_PrefixesFormulaLikeTextAndKeepsMoneyPlain()
+    {
+        var result = new ReportResult("R",
+            [new ReportColumn("Text", false), new ReportColumn("Money", true)],
+            [[ "=1+1", -5m ]],
+            HasTotalsRow: false);
+        var path = TempPath(".csv");
+
+        ReportFileWriters.WriteCsv(result, path);
+
+        var row = File.ReadAllLines(path)[2];
+        Assert.Contains("'=1+1", row);   // neutralized for Excel's CSV formula import
+        Assert.Contains(",-5.00", row);  // money stays a plain number
     }
 }

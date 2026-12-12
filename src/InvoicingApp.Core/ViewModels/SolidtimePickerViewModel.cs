@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -35,16 +36,18 @@ public partial class SolidtimePickerViewModel : ObservableObject
         _connector = connector;
         _settings = settings;
         CustomerRate = customerRate;
-        Load();
     }
 
     [RelayCommand]
-    public void Load()
+    public async Task LoadAsync()
     {
         Entries.Clear();
         try
         {
-            foreach (var entry in _connector.RunScript(_settings))
+            // The query runs off the UI thread so the window stays responsive while
+            // solidtime answers; the continuation updates Entries back on the UI thread.
+            var entries = await Task.Run(() => _connector.RunScript(_settings));
+            foreach (var entry in entries)
                 Entries.Add(new SolidtimeEntryItem(entry));
             StatusMessage = $"{Entries.Count} unbilled entries. Select the ones to add.";
         }

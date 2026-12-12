@@ -41,6 +41,8 @@ public static class ReportFileWriters
                 }
                 else
                 {
+                    // No formula guard needed: ClosedXML stores strings starting with
+                    // = + - @ as literal text, never as formulas (verified by test).
                     cell.Value = value?.ToString() ?? "";
                 }
 
@@ -65,10 +67,17 @@ public static class ReportFileWriters
                 var value = c < cells.Count ? cells[c] : "";
                 return Field(value is decimal money && column.IsMoney
                     ? money.ToString("N2", CultureInfo.InvariantCulture)
-                    : value?.ToString() ?? "");
+                    : Guard(value?.ToString() ?? ""));
             })));
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
     }
+
+    // Excel also interprets these leading characters as formulas when a CSV is opened.
+    private static string Guard(string value) =>
+        IsFormulaLike(value) ? "'" + value : value;
+
+    private static bool IsFormulaLike(string? value) =>
+        value is { Length: > 0 } text && text[0] is ('=' or '+' or '-' or '@');
 
     private static string Field(string value)
     {

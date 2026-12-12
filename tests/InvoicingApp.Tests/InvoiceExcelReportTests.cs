@@ -34,6 +34,22 @@ public class InvoiceExcelReportTests : IDisposable
     }
 
     [Fact]
+    public void Generate_KeepsFormulaLikeTextAsText()
+    {
+        var data = Sample(1m, 100m);
+        data.Invoice.Lines[0].Description = "=SUM(1,2)";
+        var path = Path.Combine(_dir, "formula.xlsx");
+
+        InvoiceExcelReport.Generate(data, path);
+
+        using var workbook = new XLWorkbook(path);
+        var sheet = workbook.Worksheets.First();
+        var cell = sheet.Cell(13, 1); // the line description row
+        Assert.Equal("=SUM(1,2)", cell.GetString());
+        Assert.Empty(cell.FormulaA1); // stored as text, not evaluated as a formula
+    }
+
+    [Fact]
     public void Generate_WritesHeaderLinesAndTotalsMatchingCalculator()
     {
         var data = Sample(2m, 33.333m);
