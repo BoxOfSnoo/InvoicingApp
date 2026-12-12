@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using InvoicingApp.Core;
@@ -10,7 +9,7 @@ using QuestPDF.Infrastructure;
 namespace InvoicingApp.Reports;
 
 /// <summary>Renders a single invoice to PDF in one of the selectable themes (see AppSettings.InvoiceThemes).</summary>
-public static class InvoiceReport
+public static partial class InvoiceReport
 {
     public static void Generate(InvoiceDocumentData data, string path) => Generate(data, path, AppSettings.InvoiceThemes[0]);
 
@@ -70,369 +69,116 @@ public static class InvoiceReport
         });
     }
 
-    /// <summary>Subtotal and per-tax rows of the totals block, aligned to the line table's last two columns.
-    /// cellPadding matches the line rows' horizontal padding so the right edges line up.</summary>
-    private static void TotalsSummaryRows(TableDescriptor table, InvoiceDocumentData data, string? labelColor = null, float cellPadding = 0)
+    /// <summary>Colored header band (name/address left, invoice number right) shared by Modern Accent and Bold Statement;
+    /// themes differ only in the style parameters.</summary>
+    private static void ColoredHeaderBand(ColumnDescriptor column, InvoiceDocumentData data,
+        Color background, float bandPadding, float nameFontSize, Color addressFontColor,
+        string numberPrefix, string numberDraftFallback, float numberFontSize, bool numberIsBold, Color numberFontColor)
+    {
+        column.Item().Background(background).Padding(bandPadding).Row(band =>
+        {
+            band.RelativeItem().Column(c =>
+            {
+                c.Item().Text(data.Profile.Name).FontSize(nameFontSize).Bold().FontColor(Colors.White);
+                c.Item().Text(data.Profile.Address).FontSize(10).FontColor(addressFontColor);
+            });
+            var number = band.RelativeItem().AlignRight().Text($"{numberPrefix}{data.Invoice.Number ?? numberDraftFallback}")
+                .FontSize(numberFontSize);
+            if (numberIsBold)
+                number.Bold();
+            number.FontColor(numberFontColor);
+        });
+    }
+
+    /// <summary>Billed-to block (label, customer name, address, optional email) shared by the item-layout themes —
+    /// Classic Minimal, Modern Accent, Elegant Boutique, Bold Statement. Compact Pro keeps its own single-line layout.</summary>
+    private static void BilledToItems(ColumnDescriptor column, InvoiceDocumentData data,
+        bool includeEmail = true, bool mergeAddressAndEmail = false, float labelPaddingTop = 0)
+    {
+        column.Item().PaddingTop(labelPaddingTop).Text("BILLED TO").FontSize(8).FontColor(Colors.Grey.Darken2);
+        column.Item().Text(data.Customer.Name).SemiBold();
+        if (mergeAddressAndEmail)
+        {
+            column.Item().Text($"{data.Customer.Address}  {data.Customer.Email}").FontColor(Colors.Grey.Darken1);
+            return;
+        }
+        column.Item().Text(data.Customer.Address).FontColor(Colors.Grey.Darken1);
+        if (includeEmail)
+            column.Item().Text(data.Customer.Email).FontColor(Colors.Grey.Darken1);
+    }
+
+    /// <summary>Style parameters for the grand-total row emitted by <see cref="TotalsSummaryRows"/>;
+    /// a non-null <see cref="SeparatorColor"/> draws the hairline pair above the total (two-row layout).</summary>
+    private sealed record GrandTotalStyle(
+        float PaddingTop,
+        float FontSize,
+        bool Bold,
+        Color? SeparatorColor = null,
+        Color? Background = null,
+        float PaddingVertical = 0,
+        float PaddingHorizontal = 0,
+        Color? LabelColor = null,
+        Color? ValueColor = null);
+
+    /// <summary>Subtotal and per-tax rows of the totals block, aligned to the line table's last two columns,
+    /// followed by the grand-total row styled by <paramref name="grandTotal"/>.
+    /// cellPadding matches the line rows' horizontal padding so the right edges line up.
+    /// rowPaddingVertical adds breathing room to the summary rows; overlineColor draws a hairline above the Subtotal.</summary>
+    private static void TotalsSummaryRows(TableDescriptor table, InvoiceDocumentData data, GrandTotalStyle grandTotal, Color? labelColor = null, float cellPadding = 0, float rowPaddingVertical = 0, Color? overlineColor = null)
     {
         void Row(string label, decimal amount)
         {
             table.Cell();
             table.Cell();
-            var span = table.Cell().PaddingHorizontal(cellPadding).AlignRight().Text(label);
-            if (labelColor is not null)
-                span.FontColor(labelColor);
-            table.Cell().PaddingHorizontal(cellPadding).AlignRight().Text(Money(amount));
+            var span = table.Cell().PaddingVertical(rowPaddingVertical).PaddingHorizontal(cellPadding).AlignRight().Text(label);
+            if (labelColor is { } color)
+                span.FontColor(color);
+            table.Cell().PaddingVertical(rowPaddingVertical).PaddingHorizontal(cellPadding).AlignRight().Text(Money(amount));
+        }
+
+        if (overlineColor is { } overline)
+        {
+            table.Cell().ColumnSpan(2).BorderTop(0.5f).BorderColor(overline);
+            table.Cell().BorderTop(0.5f).BorderColor(overline);
+            table.Cell().BorderTop(0.5f).BorderColor(overline);
         }
 
         Row("Subtotal", data.Totals.Subtotal);
         foreach (var tax in data.Totals.Taxes)
             Row(tax.Label, tax.Amount);
-    }
 
-    // --- Theme 1: Classic Minimal — hairlines, quiet grey labels, accountant look. ---
-
-    private static void ComposeClassicMinimal(PageDescriptor page, InvoiceDocumentData data)
-    {
-        page.Margin(40);
-        page.DefaultTextStyle(x => x.FontSize(10));
-        page.Content().PaddingVertical(16).Column(column =>
+        table.Cell(); table.Cell();
+        if (grandTotal.SeparatorColor is { } separator)
         {
-            column.Spacing(10);
-            column.Item().Text(data.Profile.Name).FontSize(20).Bold();
-            column.Item().Text(t =>
-            {
-                t.Span(data.Profile.Address).FontColor(Colors.Grey.Darken1);
-                t.Span($"   {data.Profile.Email}  {data.Profile.Phone}").FontColor(Colors.Grey.Darken1);
-            });
-            column.Item().PaddingTop(6).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten1);
+            table.Cell().PaddingTop(grandTotal.PaddingTop).LineHorizontal(0.5f).LineColor(separator);
+            table.Cell().PaddingTop(grandTotal.PaddingTop).LineHorizontal(0.5f).LineColor(separator);
+            table.Cell(); table.Cell();
+        }
 
-            column.Item().PaddingTop(8).Row(row =>
-            {
-                row.RelativeItem().Text($"INVOICE {data.Invoice.Number ?? "(draft)"}").FontSize(15).Bold();
-                row.RelativeItem().AlignRight().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}")
-                    .FontColor(Colors.Grey.Darken1);
-            });
-            if (data.Invoice.PaymentDate is { } paid)
-                column.Item().AlignRight().Text($"Paid: {paid:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
-            if (data.PaymentTermsText != "")
-                column.Item().AlignRight().Text($"Payment terms: {data.PaymentTermsText}").FontColor(Colors.Grey.Darken1);
-
-            column.Item().PaddingTop(6).Text("BILLED TO").FontSize(8).FontColor(Colors.Grey.Darken2);
-            column.Item().Text(data.Customer.Name).SemiBold();
-            column.Item().Text(data.Customer.Address).FontColor(Colors.Grey.Darken1);
-            column.Item().Text(data.Customer.Email).FontColor(Colors.Grey.Darken1);
-
-            column.Item().PaddingTop(10).Table(table =>
-            {
-                LineTableColumns(table);
-                table.Header(header =>
-                {
-                    foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                    {
-                        IContainer cell = header.Cell().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingBottom(4);
-                        if (label != "Description") cell = cell.AlignRight();
-                        cell.Text(label).FontSize(8).FontColor(Colors.Grey.Darken2);
-                    }
-                });
-                foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
-                    AppendLineRow(table, computed, c => c.BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten4).PaddingVertical(3));
-            });
-
-            column.Item().PaddingTop(12).Table(table =>
-            {
-                LineTableColumns(table);
-                TotalsSummaryRows(table, data);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(4).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten1);
-                table.Cell().PaddingTop(4).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten1);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(4).AlignRight().Text("Total").FontSize(12).Bold();
-                table.Cell().PaddingTop(4).AlignRight().Text(Money(data.Totals.GrandTotal)).FontSize(12).Bold();
-            });
-
-            FooterNotes(column.Item().PaddingTop(14), data);
-        });
-    }
-
-    // --- Theme 2: Modern Accent — colored header band, striped rows, tinted total. ---
-
-    private static void ComposeModernAccent(PageDescriptor page, InvoiceDocumentData data)
-    {
-        page.Margin(32);
-        page.DefaultTextStyle(x => x.FontSize(10));
-        page.Content().Column(column =>
+        IContainer TotalCell()
         {
-            column.Item().Background(Colors.Blue.Accent1).Padding(16).Row(band =>
-            {
-                band.RelativeItem().Column(c =>
-                {
-                    c.Item().Text(data.Profile.Name).FontSize(18).Bold().FontColor(Colors.White);
-                    c.Item().Text(data.Profile.Address).FontSize(10).FontColor(Colors.White);
-                });
-                band.RelativeItem().AlignRight().Text($"Invoice {data.Invoice.Number ?? "(draft)"}")
-                    .FontSize(16).FontColor(Colors.White);
-            });
+            var c = table.Cell().PaddingTop(grandTotal.PaddingTop);
+            if (grandTotal.Background is { } background)
+                c = c.Background(background);
+            if (grandTotal.PaddingVertical > 0)
+                c = c.PaddingVertical(grandTotal.PaddingVertical);
+            if (grandTotal.PaddingHorizontal > 0)
+                c = c.PaddingHorizontal(grandTotal.PaddingHorizontal);
+            return c.AlignRight();
+        }
 
-            column.Item().PaddingVertical(12).Row(row =>
-            {
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().Text("BILLED TO").FontSize(8).FontColor(Colors.Grey.Darken2);
-                    c.Item().Text(data.Customer.Name).SemiBold();
-                    c.Item().Text(data.Customer.Address).FontColor(Colors.Grey.Darken1);
-                    c.Item().Text(data.Customer.Email).FontColor(Colors.Grey.Darken1);
-                });
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().AlignRight().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
-                    if (data.Invoice.PaymentDate is { } paid)
-                        c.Item().AlignRight().Text($"Paid: {paid:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
-                    if (data.PaymentTermsText != "")
-                        c.Item().AlignRight().Text($"Payment terms: {data.PaymentTermsText}").FontColor(Colors.Grey.Darken1);
-                });
-            });
-
-            column.Item().Table(table =>
-            {
-                LineTableColumns(table);
-                table.Header(header =>
-                {
-                    foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                    {
-                        IContainer cell = header.Cell().Background(Colors.Grey.Lighten3).Padding(5);
-                        if (label != "Description") cell = cell.AlignRight();
-                        cell.Text(label).FontSize(8).SemiBold();
-                    }
-                });
-                foreach (var (computed, index) in InvoiceLineHierarchy.Compute(data.Invoice.Lines).Select((c, i) => (c, i)))
-                    AppendLineRow(table, computed, c => c.Padding(5), index: index, stripe: Colors.Grey.Lighten5, cellPadding: 5);
-            });
-
-            column.Item().PaddingTop(14).Table(table =>
-            {
-                LineTableColumns(table);
-                TotalsSummaryRows(table, data, cellPadding: 5);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(6).Background(Colors.Grey.Lighten2).PaddingVertical(8).PaddingHorizontal(5).AlignRight().Text("Total").Bold().FontSize(12);
-                table.Cell().PaddingTop(6).Background(Colors.Grey.Lighten2).PaddingVertical(8).PaddingHorizontal(5).AlignRight().Text(Money(data.Totals.GrandTotal)).Bold().FontSize(12);
-            });
-
-            FooterNotes(column.Item().PaddingTop(14), data);
-        });
-    }
-
-    // --- Theme 3: Elegant Boutique — centered wordmark, generous whitespace, hairlines. ---
-
-    private static void ComposeElegantBoutique(PageDescriptor page, InvoiceDocumentData data)
-    {
-        page.Margin(56);
-        page.DefaultTextStyle(x => x.FontSize(10));
-        page.Content().PaddingVertical(24).Column(column =>
+        void TotalRow(string text, Color? fontColor)
         {
-            column.Spacing(14);
-            column.Item().AlignCenter().Text("I N V O I C E").FontSize(15).FontColor(Colors.Grey.Darken2);
-            column.Item().AlignCenter().Text(data.Profile.Name).FontSize(20).Bold();
-            column.Item().AlignCenter().Text($"{data.Profile.Address}   {data.Profile.Email}")
-                .FontColor(Colors.Grey.Darken1);
-            column.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten2);
+            var descriptor = TotalCell().Text(text);
+            if (grandTotal.Bold)
+                descriptor.Bold();
+            descriptor.FontSize(grandTotal.FontSize);
+            if (fontColor is { } color)
+                descriptor.FontColor(color);
+        }
 
-            column.Item().PaddingTop(6).Row(row =>
-            {
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().Text("BILLED TO").FontSize(8).FontColor(Colors.Grey.Darken2);
-                    c.Item().Text(data.Customer.Name).SemiBold();
-                    c.Item().Text(data.Customer.Address).FontColor(Colors.Grey.Darken1);
-                });
-                row.RelativeItem().AlignRight().Column(c =>
-                {
-                    c.Item().Text(data.Invoice.Number ?? "(draft)").FontSize(13).SemiBold();
-                    c.Item().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
-                    if (data.PaymentTermsText != "")
-                        c.Item().Text(data.PaymentTermsText).FontColor(Colors.Grey.Darken1);
-                });
-            });
-
-            column.Item().PaddingTop(10).Table(table =>
-            {
-                LineTableColumns(table);
-                table.Header(header =>
-                {
-                    foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                    {
-                        IContainer cell = header.Cell().PaddingVertical(6);
-                        if (label != "Description") cell = cell.AlignRight();
-                        cell.Text(label).FontSize(8)
-                            .FontColor(Colors.Grey.Darken2).LetterSpacing(1);
-                    }
-                });
-                foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
-                    AppendLineRow(table, computed, c => c.PaddingVertical(7));
-            });
-            column.Item().LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten2);
-
-            column.Item().PaddingTop(10).Table(table =>
-            {
-                LineTableColumns(table);
-                TotalsSummaryRows(table, data, Colors.Grey.Darken1);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(8).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten2);
-                table.Cell().PaddingTop(8).LineHorizontal(0.5f).LineColor(Colors.Grey.Lighten2);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(8).AlignRight().Text("Total").FontSize(13);
-                table.Cell().PaddingTop(8).AlignRight().Text(Money(data.Totals.GrandTotal)).FontSize(13);
-            });
-
-            column.Item().PaddingTop(24).AlignCenter().Column(c =>
-            {
-                foreach (var line in ElegantBoutiqueFooterLines(data))
-                    c.Item().Text(line).FontColor(line == "Thank you for your business."
-                        ? Colors.Grey.Darken2
-                        : Colors.Grey.Darken1).FontSize(line == "Thank you for your business." ? 9 : 10);
-            });
-        });
-    }
-
-    /// <summary>Centered closing text of the Elegant Boutique theme; registrations are in the page footer.</summary>
-    public static IReadOnlyList<string> ElegantBoutiqueFooterLines(InvoiceDocumentData data)
-    {
-        var lines = new List<string>();
-        if (data.Invoice.Notes != "")
-            lines.Add(data.Invoice.Notes);
-        lines.Add("Thank you for your business.");
-        return lines;
-    }
-
-    // --- Theme 4: Bold Statement — dark band, big number, amber accents. ---
-
-    private static void ComposeBoldStatement(PageDescriptor page, InvoiceDocumentData data)
-    {
-        page.Margin(28);
-        page.DefaultTextStyle(x => x.FontSize(10));
-        page.Content().Column(column =>
-        {
-            column.Item().Background(Colors.Grey.Darken4).Padding(20).Row(band =>
-            {
-                band.RelativeItem().Column(c =>
-                {
-                    c.Item().Text(data.Profile.Name).FontSize(20).Bold().FontColor(Colors.White);
-                    c.Item().Text(data.Profile.Address).FontColor(Colors.Grey.Lighten2);
-                });
-                band.RelativeItem().AlignRight().Text(data.Invoice.Number ?? "DRAFT")
-                    .FontSize(26).Bold().FontColor(Colors.Amber.Accent2);
-            });
-
-            column.Item().PaddingVertical(12).Row(row =>
-            {
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().Text("BILLED TO").FontSize(8).FontColor(Colors.Grey.Darken2);
-                    c.Item().Text(data.Customer.Name).SemiBold();
-                    c.Item().Text($"{data.Customer.Address}  {data.Customer.Email}").FontColor(Colors.Grey.Darken1);
-                });
-                row.RelativeItem().AlignRight().Column(c =>
-                {
-                    c.Item().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
-                    if (data.PaymentTermsText != "")
-                        c.Item().Text(data.PaymentTermsText).FontColor(Colors.Grey.Darken1);
-                });
-            });
-
-            column.Item().Table(table =>
-            {
-                LineTableColumns(table);
-                table.Header(header =>
-                {
-                    foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                    {
-                        IContainer cell = header.Cell().Background(Colors.Grey.Darken3).Padding(6);
-                        if (label != "Description") cell = cell.AlignRight();
-                        cell.Text(label).FontSize(8).SemiBold().FontColor(Colors.White);
-                    }
-                });
-                foreach (var (computed, index) in InvoiceLineHierarchy.Compute(data.Invoice.Lines).Select((c, i) => (c, i)))
-                    AppendLineRow(table, computed, c => c.Padding(6), index: index, stripe: Colors.Grey.Lighten4, cellPadding: 6);
-            });
-
-            column.Item().PaddingTop(14).Table(table =>
-            {
-                LineTableColumns(table);
-                TotalsSummaryRows(table, data, cellPadding: 6);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(8).Background(Colors.Grey.Darken4).PaddingVertical(12).PaddingHorizontal(6).AlignRight()
-                    .Text("Total").Bold().FontSize(13).FontColor(Colors.White);
-                table.Cell().PaddingTop(8).Background(Colors.Grey.Darken4).PaddingVertical(12).PaddingHorizontal(6).AlignRight()
-                    .Text(Money(data.Totals.GrandTotal)).Bold().FontSize(13).FontColor(Colors.Amber.Accent2);
-            });
-
-            FooterNotes(column.Item().PaddingTop(14), data);
-        });
-    }
-
-    // --- Theme 5: Compact Pro — tight grid, bordered table, boxed footer. ---
-
-    private static void ComposeCompactPro(PageDescriptor page, InvoiceDocumentData data)
-    {
-        page.Margin(28);
-        page.DefaultTextStyle(x => x.FontSize(9));
-        page.Content().PaddingVertical(10).Column(column =>
-        {
-            column.Spacing(8);
-            column.Item().Row(row =>
-            {
-                row.RelativeItem().Column(c =>
-                {
-                    c.Item().Text(data.Profile.Name).FontSize(14).Bold();
-                    c.Item().Text($"{data.Profile.Address}  {data.Profile.Email}  {data.Profile.Phone}")
-                        .FontColor(Colors.Grey.Darken1);
-                });
-                row.RelativeItem().AlignRight().Column(c =>
-                {
-                    c.Item().Text($"Invoice {data.Invoice.Number ?? "(draft)"}").FontSize(12).Bold();
-                    c.Item().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}");
-                    if (data.Invoice.PaymentDate is { } paid)
-                        c.Item().Text($"Paid: {paid:yyyy-MM-dd}");
-                });
-            });
-            column.Item().LineHorizontal(1).LineColor(Colors.Grey.Lighten2);
-
-            column.Item().Text("Billed to").SemiBold().FontColor(Colors.Grey.Darken1);
-            column.Item().Text($"{data.Customer.Name}  {data.Customer.Address}  {data.Customer.Email}");
-
-            column.Item().Table(table =>
-            {
-                LineTableColumns(table);
-                table.Header(header =>
-                {
-                    foreach (var label in new[] { "Description", "Qty", "Unit price", "Total" })
-                    {
-                        IContainer cell = header.Cell().Border(0.5f).BorderColor(Colors.Grey.Lighten2)
-                            .Background(Colors.Grey.Lighten2).Padding(4);
-                        if (label != "Description") cell = cell.AlignRight();
-                        cell.Text(label).SemiBold();
-                    }
-                });
-                foreach (var computed in InvoiceLineHierarchy.Compute(data.Invoice.Lines))
-                    AppendLineRow(table, computed, c => c.Padding(4), bordered: true, cellPadding: 4);
-            });
-
-            column.Item().PaddingTop(10).Table(table =>
-            {
-                LineTableColumns(table);
-                TotalsSummaryRows(table, data, cellPadding: 4);
-                table.Cell(); table.Cell();
-                table.Cell().PaddingTop(2).PaddingHorizontal(4).AlignRight().Text("Total").Bold().FontSize(11);
-                table.Cell().PaddingTop(2).PaddingHorizontal(4).AlignRight().Text(Money(data.Totals.GrandTotal)).Bold().FontSize(11);
-            });
-
-            column.Item().PaddingTop(12).Border(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(6).Column(footer =>
-            {
-                if (data.PaymentTermsText != "")
-                    footer.Item().Text($"Payment terms: {data.PaymentTermsText}");
-                if (data.Invoice.Notes != "")
-                    footer.Item().Text($"Notes: {data.Invoice.Notes}");
-            });
-        });
+        TotalRow("Total", grandTotal.LabelColor);
+        TotalRow(Money(data.Totals.GrandTotal), grandTotal.ValueColor);
     }
 
     /// <summary>Writes the row for one computed line — note, subtotal, indented child or main priced line —
@@ -454,8 +200,8 @@ public static class InvoiceReport
 
         if (line.Kind == LineKind.Note)
         {
-            Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
-                .FontSize(8).Italic().FontColor(Colors.Grey.Darken1);
+            Cell().PaddingVertical(1).PaddingLeft(computed.Level * 10).Text(line.DisplayText)
+                .Italic().FontColor(Colors.Grey.Darken1);
             Cell();
             Cell();
             Cell();
@@ -475,11 +221,11 @@ public static class InvoiceReport
 
         if (computed.Level > 0)
         {
-            Cell().PaddingVertical(1).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
+            mainStyle(Cell().PaddingVertical(1)).PaddingLeft(12 + computed.Level * 10).Text(line.DisplayText)
                 .FontSize(8).FontColor(Colors.Grey.Darken1);
-            Cell().PaddingVertical(1).AlignRight().Text(Number(computed.Quantity)).FontSize(8).FontColor(Colors.Grey.Darken1);
-            Cell();
-            Cell();
+            mainStyle(Cell().PaddingVertical(1)).AlignRight().Text(Number(computed.Quantity)).FontSize(8).FontColor(Colors.Grey.Darken1);
+            mainStyle(Cell());
+            mainStyle(Cell());
             return;
         }
 
