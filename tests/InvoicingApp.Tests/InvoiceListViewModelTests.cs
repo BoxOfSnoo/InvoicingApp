@@ -667,6 +667,51 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
+    public void SuggestedExportFileName_NoSelection_IsEmpty()
+    {
+        var (vm, _, _, _, _) = Create();
+
+        Assert.Equal("", vm.SuggestedExportFileName("pdf"));
+    }
+
+    [Fact]
+    public void SuggestedExportFileName_DraftWithPresetNumber_AddsPrefixAndDraftSuffix()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Number = "00007";
+        invoices.Update(invoice);
+        vm.SelectedInvoice = invoice;
+
+        Assert.Equal("Invoice00007-draft.pdf", vm.SuggestedExportFileName("pdf"));
+        Assert.Equal("Invoice00007-draft.xlsx", vm.SuggestedExportFileName("xlsx"));
+    }
+
+    [Fact]
+    public void SuggestedExportFileName_BlankDraft_UsesSuggestedNumberNotRowId()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices); // row id 1
+        invoices.NextInvoiceNumber = 3;
+        vm.SelectedInvoice = invoice;
+
+        Assert.Equal("Invoice00003-draft.pdf", vm.SuggestedExportFileName("pdf"));
+    }
+
+    [Fact]
+    public void SuggestedExportFileName_Finalized_UsesFullNumber()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Number = "00042";
+        invoices.Update(invoice);
+        invoices.Finalize(invoice.Id); // preset number: Invoice00042, counter untouched
+        vm.SelectedInvoice = invoices.Get(invoice.Id);
+
+        Assert.Equal("Invoice00042.pdf", vm.SuggestedExportFileName("pdf"));
+    }
+
+    [Fact]
     public void Save_TypedNumber_Persists()
     {
         var (vm, invoices, customers, _, _) = Create();

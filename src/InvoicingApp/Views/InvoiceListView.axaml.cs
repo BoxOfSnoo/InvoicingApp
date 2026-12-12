@@ -288,8 +288,7 @@ public partial class InvoiceListView : UserControl
         var document = vm.BuildDocumentData();
         if (document is null) return;
 
-        var invoice = document.Invoice;
-        var suggested = (invoice.Number ?? $"Invoice{invoice.Id:00000}-draft") + "." + extension;
+        var suggested = vm.SuggestedExportFileName(extension);
         var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = $"Export invoice — {title}",
