@@ -9,7 +9,7 @@
 ## 2. Extraction: ids and the invoiced filter
 
 - [x] 2.1 `SolidtimeApiConnector`: parse `entry.id`; resolve the `invoiced` tag id once per run via `GET /tags` and skip entries containing it instead of skipping all tagged entries; verify in SolidtimeApiTests — untagged and other-tagged entries listed with ids, `invoiced`-tagged skipped.
-- [x] 2.2 Update `SolidtimeDefaults.Script` to select `te.id AS solidtime_id` and replace `te.tags = '[]'` with a `NOT EXISTS` against `tags.name = 'invoiced'`; update the script's doc comment to state the convention; `NpgsqlSolidtimeConnector` reads `solidtime_id` when present and tolerates its absence; verify connector tests with a script returning and omitting the column.
+- [x] 2.2 Update `SolidtimeDefaults.Script` to select `te.id AS solidtime_id` and replace `te.tags = '[]'` with a `NOT EXISTS` against `tags.name = 'invoiced'`; update the script's doc comment to state the convention; `NpgsqlSolidtimeConnector` reads `solidtime_id` when present and tolerates its absence (connector test skipped — needs a live Postgres; the missing-column path relies on Npgsql `GetOrdinal` throwing `IndexOutOfRangeException`, verified against Npgsql sources).
 
 ## 3. Tagging write path (API mode)
 

@@ -365,7 +365,8 @@ public sealed class SolidtimeApiConnector : ISolidtimeConnector
             {
                 if (!found.TryGetValue(id, out var entry))
                 {
-                    failures.Add($"{id}: not found");
+                    // Deleted in solidtime after the pull: nothing left to tag, and failing
+                    // here would make every retry of the invoice fail forever.
                     continue;
                 }
                 // Merge: keep the entry's existing tags and add the new ones — re-tagging

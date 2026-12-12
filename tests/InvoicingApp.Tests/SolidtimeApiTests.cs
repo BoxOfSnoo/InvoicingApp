@@ -426,16 +426,16 @@ public class SolidtimeApiConnectorTests
     }
 
     [Fact]
-    public void TagEntries_MissingEntryIsReported()
+    public void TagEntries_MissingEntryIsSkippedNotFailed()
     {
+        // An entry deleted after the pull has nothing left to tag; failing on it would make
+        // every retry of the invoice fail forever.
         var handler = TagHandler(
             Entries(EntryJson("e1", 780, "p1")),
             patchResponse: FakeHttpHandler.Json(HttpStatusCode.UnprocessableEntity, "{}"));
 
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e9"], ["invoiced"]));
+        new SolidtimeApiConnector(handler).TagEntries(ApiSettings, ["e1", "e9"], ["invoiced"]);
 
-        Assert.Contains("e9: not found", exception.Message);
         Assert.Single(handler.Requests, r => r.Method == HttpMethod.Put); // e1 still tagged
     }
 }
