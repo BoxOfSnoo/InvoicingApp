@@ -27,9 +27,9 @@ public static partial class InvoiceReport
                 });
                 row.RelativeItem().Column(c =>
                 {
-                    c.Item().AlignRight().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
+                    c.Item().AlignRight().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}");
                     if (data.Invoice.PaymentDate is { } paid)
-                        c.Item().AlignRight().Text($"Paid: {paid:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
+                        c.Item().AlignRight().Text($"Paid: {paid:yyyy-MM-dd}");
                     if (data.PaymentTermsText != "")
                         c.Item().AlignRight().Text($"Payment terms: {data.PaymentTermsText}").FontColor(Colors.Grey.Darken1);
                 });
