@@ -23,3 +23,9 @@ Run the app from `builds/<Debug|Release>/InvoicingApp.exe` after changes. Per-pr
 When the user asks to "build" (or build/run/test the app), they mean publish to the `builds/` folder via the commands above — a plain `dotnet build` alone does not update the runnable exe.
 
 If publish output looks wrong after csproj changes, delete `src/InvoicingApp/obj` first (incremental up-to-date markers are unreliable across config changes). The publish folder should contain only `InvoicingApp.exe` — a csproj target deletes loose native pdbs after publish.
+
+## Versioning
+
+The app version in `src/InvoicingApp/InvoicingApp.csproj` (`<Version>`) uses the format `{YYYY}.{mm}.{increment}` — year, month, and a build counter that increments with each release.
+
+Determine the current date with a system date tool (e.g. `Get-Date` / `date`) before setting the version — never rely on the model's own sense of the date. When bumping, take the current year and month from the system date and increment the third segment by one.
