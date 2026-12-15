@@ -26,7 +26,7 @@ public static partial class InvoiceReport
 
             column.Item().PaddingTop(8).Row(row =>
             {
-                row.RelativeItem().Text($"INVOICE {data.Invoice.Number ?? "(draft)"}").FontSize(15).Bold();
+                row.RelativeItem().Text(DisplayNumber(data.Invoice.Number, "(draft)")).FontSize(15).Bold();
                 row.RelativeItem().AlignRight().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}")
                     .FontColor(Colors.Grey.Darken1);
             });

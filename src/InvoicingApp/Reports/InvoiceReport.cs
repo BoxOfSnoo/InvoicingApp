@@ -58,6 +58,13 @@ public static partial class InvoiceReport
     private static string Money(decimal value) => CurrencyText.Format(value);
     private static string Number(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>Display form of the stored number: bare digits get the "Invoice " prefix here
+    /// (the prefix is never stored); legacy rows that already carry it render unchanged.</summary>
+    private static string DisplayNumber(string? number, string draftFallback) =>
+        number is { Length: > 0 } n
+            ? n.StartsWith("Invoice", StringComparison.Ordinal) ? n : $"Invoice {n}"
+            : draftFallback;
+
     private static void FooterNotes(IContainer container, InvoiceDocumentData data)
     {
         if (data.Invoice.Notes == "")
@@ -70,10 +77,10 @@ public static partial class InvoiceReport
     }
 
     /// <summary>Colored header band (name/address left, invoice number right) shared by Modern Accent and Bold Statement;
-    /// themes differ only in the style parameters.</summary>
+    /// themes differ only in the style parameters. The number renders through <see cref="DisplayNumber"/>.</summary>
     private static void ColoredHeaderBand(ColumnDescriptor column, InvoiceDocumentData data,
         Color background, float bandPadding, float nameFontSize, Color addressFontColor,
-        string numberPrefix, string numberDraftFallback, float numberFontSize, bool numberIsBold, Color numberFontColor)
+        string numberDraftFallback, float numberFontSize, bool numberIsBold, Color numberFontColor)
     {
         column.Item().Background(background).Padding(bandPadding).Row(band =>
         {
@@ -82,7 +89,7 @@ public static partial class InvoiceReport
                 c.Item().Text(data.Profile.Name).FontSize(nameFontSize).Bold().FontColor(Colors.White);
                 c.Item().Text(data.Profile.Address).FontSize(10).FontColor(addressFontColor);
             });
-            var number = band.RelativeItem().AlignRight().Text($"{numberPrefix}{data.Invoice.Number ?? numberDraftFallback}")
+            var number = band.RelativeItem().AlignRight().Text(DisplayNumber(data.Invoice.Number, numberDraftFallback))
                 .FontSize(numberFontSize);
             if (numberIsBold)
                 number.Bold();
@@ -267,7 +274,7 @@ public static partial class InvoiceReport
         };
         var invoice = new Invoice
         {
-            Number = "Invoice00042",
+            Number = "00042",
             InvoiceDate = DateOnly.FromDateTime(DateTime.Today),
             Lines =
             {

@@ -156,7 +156,7 @@ The invoice screen SHALL offer an invoice number field in the draft header area,
 - **THEN** the field shows "2026-042" and no watermark
 
 ### Requirement: Number field watermark and padding
-When the number field is empty, it SHALL display, as watermark text, the digits finalization would generate next (e.g. 00042, no `Invoice` prefix). Entering a value SHALL replace the watermark, and the watermark SHALL never be submitted as the number. A value entered in the field SHALL be left-padded to five digits on save, and finalization SHALL store the field's value prefixed with `Invoice` and left-padded to five digits.
+When the number field is empty, it SHALL display, as watermark text, the digits finalization would generate next (e.g. 00042, no `Invoice` prefix). Entering a value SHALL replace the watermark, and the watermark SHALL never be submitted as the number. A value entered in the field SHALL be left-padded to five digits on save, and finalization SHALL store the field's value left-padded to five digits as bare digits — the `Invoice` prefix is display-only.
 
 #### Scenario: Watermark suggests the next number
 - **WHEN** a draft with no stored number is selected and the settings counter is at 42

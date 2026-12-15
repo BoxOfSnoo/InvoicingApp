@@ -20,7 +20,7 @@ public class InvoiceExcelReportTests : IDisposable
         {
             CustomerId = customer.Id,
             InvoiceDate = new DateOnly(2026, 11, 27),
-            Number = "Invoice00042",
+            Number = "00042",
             Status = InvoiceStatus.Finalized,
             Taxes =
             [
@@ -62,7 +62,7 @@ public class InvoiceExcelReportTests : IDisposable
 
         Assert.Equal("My Dev Shop", sheet.Cell(1, 1).GetString());
         Assert.Equal("Invoice", sheet.Cell(5, 1).GetString());
-        Assert.Equal("Invoice00042", sheet.Cell(5, 2).GetString());
+        Assert.Equal("00042", sheet.Cell(5, 2).GetString());
         Assert.Equal("Acme", sheet.Cell(8, 2).GetString());
 
         // Header row for lines at fixed position given the sample header block.

@@ -65,9 +65,9 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
         if (invoice.Status != InvoiceStatus.Draft)
             throw new InvalidOperationException("Only draft invoices can be finalized.");
-        // A preset draft number does not consume the counter; Finalize alone adds the prefix.
+        // A preset draft number does not consume the counter; numbers are stored bare.
         var preset = invoice.Number;
-        var number = "Invoice" + (preset ?? NextInvoiceNumber.ToString()).PadLeft(5, '0');
+        var number = (preset ?? NextInvoiceNumber.ToString()).PadLeft(5, '0');
         if (NumberCollision?.Invoke(invoice.Id) == true || _invoices.Any(i => i.Number == number && i.Id != invoice.Id))
             throw new InvalidOperationException($"Invoice number {number} already exists.");
         var customer = _customers.Get(invoice.CustomerId)

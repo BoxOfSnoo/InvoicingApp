@@ -26,7 +26,7 @@ public static partial class InvoiceReport
                 });
                 row.RelativeItem().AlignRight().Column(c =>
                 {
-                    c.Item().Text($"Invoice {data.Invoice.Number ?? "(draft)"}").FontSize(12).Bold();
+                    c.Item().Text(DisplayNumber(data.Invoice.Number, "(draft)")).FontSize(12).Bold();
                     c.Item().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}");
                     if (data.Invoice.PaymentDate is { } paid)
                         c.Item().Text($"Paid: {paid:yyyy-MM-dd}");

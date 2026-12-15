@@ -20,7 +20,7 @@ public class InvoiceReportTests : IDisposable
         {
             CustomerId = customer.Id,
             InvoiceDate = new DateOnly(2026, 11, 27),
-            Number = "Invoice00042",
+            Number = "00042",
             Status = InvoiceStatus.Finalized,
             Taxes = [new InvoiceTax { Name = "HST", Rate = 0.13m, Registration = "RT0001" }],
             Notes = "Thanks!",
@@ -50,7 +50,7 @@ public class InvoiceReportTests : IDisposable
         {
             CustomerId = customer.Id,
             InvoiceDate = new DateOnly(2026, 11, 27),
-            Number = "Invoice00043",
+            Number = "00043",
             Status = InvoiceStatus.Finalized,
             Lines =
             [

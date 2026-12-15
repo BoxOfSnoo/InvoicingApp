@@ -30,7 +30,7 @@ public static partial class InvoiceReport
                 });
                 row.RelativeItem().AlignRight().Column(c =>
                 {
-                    c.Item().Text(data.Invoice.Number ?? "(draft)").FontSize(13).SemiBold();
+                    c.Item().Text(DisplayNumber(data.Invoice.Number, "(draft)")).FontSize(13).SemiBold();
                     c.Item().Text($"Date: {data.Invoice.InvoiceDate:yyyy-MM-dd}").FontColor(Colors.Grey.Darken1);
                     if (data.PaymentTermsText != "")
                         c.Item().Text(data.PaymentTermsText).FontColor(Colors.Grey.Darken1);

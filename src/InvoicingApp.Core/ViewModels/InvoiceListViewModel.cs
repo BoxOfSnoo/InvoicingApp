@@ -715,15 +715,17 @@ public partial class InvoiceListViewModel : ObservableObject
             InvoiceTotalsCalculator.Calculate(invoice, customer, taxes), taxes);
     }
 
-    /// <summary>Default save-dialog filename for PDF/Excel export: drafts carry the
-    /// Invoice prefix and -draft suffix around their stored number (or the watermark's
-    /// suggested number when blank); finalized and paid invoices keep their full number.</summary>
+    /// <summary>Default save-dialog filename for PDF/Excel export: drafts carry the Invoice prefix
+    /// (no space) and -draft suffix around their stored number (or the watermark's suggested number
+    /// when blank); finalized and paid invoices keep their number, prefixed when it is still bare.</summary>
     public string SuggestedExportFileName(string extension)
     {
         if (SelectedInvoice is not { } invoice) return "";
         var name = invoice.Status == InvoiceStatus.Draft
             ? $"Invoice{(string.IsNullOrWhiteSpace(invoice.Number) ? _invoiceRepository.SuggestedInvoiceNumber() : invoice.Number)}-draft"
-            : invoice.Number ?? "";
+            : invoice.Number is { Length: > 0 } n && !n.StartsWith("Invoice", StringComparison.Ordinal)
+                ? $"Invoice{n}"
+                : invoice.Number ?? "";
         return $"{name}.{extension}";
     }
 

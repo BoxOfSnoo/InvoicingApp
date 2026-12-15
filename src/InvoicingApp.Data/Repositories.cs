@@ -300,11 +300,11 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
                 """,
                 new { customerId = invoice.Value.CustomerId }, transaction).ToList();
 
-            // A preset draft number does not consume the counter; the Invoice prefix is
-            // added only here, so drafts and the editor watermark carry bare digits.
+            // A preset draft number does not consume the counter. Numbers are stored as bare
+            // digits; the "Invoice" prefix is display-only (PDF themes, export filenames).
             var preset = string.IsNullOrWhiteSpace(invoice.Value.Number) ? null : invoice.Value.Number.Trim();
             var next = preset is null ? connection.QuerySingle<long>("SELECT next_invoice_number FROM settings WHERE id = 1", transaction: transaction) : 0;
-            var number = "Invoice" + (preset ?? next.ToString()).PadLeft(5, '0');
+            var number = (preset ?? next.ToString()).PadLeft(5, '0');
             // The draft's own row carries its preset number, so exclude it from the collision check.
             var collision = connection.ExecuteScalar<long>(
                 "SELECT EXISTS(SELECT 1 FROM invoices WHERE number = $number AND id <> $id)", new { id, number }, transaction) != 0;
@@ -393,8 +393,7 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             .ToList();
     }
 
-    /// <summary>Bare five-digit digits (no Invoice prefix; Finalize adds it) — the number
-    /// a blank draft's finalization would assign next.</summary>
+    /// <summary>Bare five-digit digits — the number a blank draft's finalization would assign next.</summary>
     public string SuggestedInvoiceNumber()
     {
         using var connection = db.Open();

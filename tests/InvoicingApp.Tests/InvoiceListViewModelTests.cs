@@ -535,8 +535,8 @@ public class InvoiceListViewModelTests
 
         var stored = invoices.Get(invoice.Id);
         Assert.Equal(InvoiceStatus.Finalized, stored.Status);
-        Assert.Equal("Invoice00001", stored.Number);
-        Assert.Contains("Invoice00001", vm.StatusMessage);
+        Assert.Equal("00001", stored.Number);
+        Assert.Contains("00001", vm.StatusMessage);
         Assert.False(vm.IsDraft);
     }
 
@@ -568,7 +568,7 @@ public class InvoiceListViewModelTests
 
         var call = Assert.Single(h.Solidtime.TagCalls);
         Assert.Equal(["entry-1"], call.EntryIds);
-        Assert.Equal(["invoiced", "Invoice00001", "2026"], call.TagNames); // invoice date year
+        Assert.Equal(["invoiced", "00001", "2026"], call.TagNames); // invoice date year
         Assert.Contains("Tagged 1 solidtime entry", h.Vm.StatusMessage);
         Assert.Equal(InvoiceStatus.Finalized, h.Invoices.Get(invoice.Id).Status);
         Assert.True(h.Vm.CanTagEntries); // retry stays available in API mode
@@ -588,7 +588,7 @@ public class InvoiceListViewModelTests
         await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
 
         Assert.Equal(InvoiceStatus.Finalized, h.Invoices.Get(invoice.Id).Status); // finalize stands
-        Assert.Contains("Finalized as Invoice00001", h.Vm.StatusMessage);
+        Assert.Contains("Finalized as 00001", h.Vm.StatusMessage);
         Assert.Contains("Tagging solidtime failed", h.Vm.StatusMessage);
     }
 
@@ -605,7 +605,7 @@ public class InvoiceListViewModelTests
         await h.Vm.FinalizeInvoiceCommand.ExecuteAsync(null);
 
         Assert.Empty(h.Solidtime.TagCalls);
-        Assert.Equal("Finalized as Invoice00001.", h.Vm.StatusMessage);
+        Assert.Equal("Finalized as 00001.", h.Vm.StatusMessage);
     }
 
     [Fact]
@@ -706,7 +706,7 @@ public class InvoiceListViewModelTests
         var invoice = CreateDraft(customers, invoices);
         invoice.Number = "00042";
         invoices.Update(invoice);
-        invoices.Finalize(invoice.Id); // preset number: Invoice00042, counter untouched
+        invoices.Finalize(invoice.Id); // preset number: 00042, counter untouched
         vm.SelectedInvoice = invoices.Get(invoice.Id);
 
         Assert.Equal("Invoice00042.pdf", vm.SuggestedExportFileName("pdf"));
@@ -761,7 +761,7 @@ public class InvoiceListViewModelTests
     {
         var (vm, invoices, customers, _, _) = Create();
         var first = CreateDraft(customers, invoices);
-        invoices.Finalize(first.Id); // takes Invoice00001
+        invoices.Finalize(first.Id); // takes 00001
         var second = CreateDraft(customers, invoices);
         vm.SelectedInvoice = second;
         vm.NumberText = "00001";
@@ -769,7 +769,7 @@ public class InvoiceListViewModelTests
 
         vm.FinalizeInvoiceCommand.Execute(null);
 
-        Assert.Contains("Invoice00001", vm.StatusMessage);
+        Assert.Contains("00001", vm.StatusMessage);
         Assert.True(vm.IsDraft);
         Assert.Equal(InvoiceStatus.Draft, invoices.Get(second.Id).Status);
     }
@@ -816,7 +816,7 @@ public class InvoiceListViewModelTests
         Assert.Equal(InvoiceStatus.Draft, stored.Status);
         Assert.Null(stored.Number);
         Assert.True(vm.IsDraft);
-        Assert.Contains("Invoice00001", vm.StatusMessage);
+        Assert.Contains("00001", vm.StatusMessage);
         Assert.Contains("will not be reused", vm.StatusMessage);
     }
 
@@ -852,8 +852,8 @@ public class InvoiceListViewModelTests
         vm.ReopenInvoiceCommand.Execute(null);
 
         Assert.True(vm.HasHistory);
-        Assert.Contains("Invoice00001", vm.HistoryNote);
-        Assert.Contains("invoiced, Invoice00001, 2026", vm.HistoryNote);
+        Assert.Contains("00001", vm.HistoryNote);
+        Assert.Contains("invoiced, 00001, 2026", vm.HistoryNote);
     }
 
     [Fact]
@@ -871,7 +871,7 @@ public class InvoiceListViewModelTests
         rebuilt.SelectedInvoice = invoice;
 
         Assert.True(rebuilt.HasHistory);
-        Assert.Contains("Invoice00001", rebuilt.HistoryNote);
+        Assert.Contains("00001", rebuilt.HistoryNote);
     }
 
     [Fact]
@@ -910,7 +910,7 @@ public class InvoiceListViewModelTests
 
         vm.SelectedInvoice = invoice;
 
-        Assert.Contains("Invoice00001", vm.StatusText);
+        Assert.Contains("00001", vm.StatusText);
     }
 
     [Fact]

@@ -80,7 +80,7 @@ public class EndToEndTests
 
         // 7. Finalize: snapshot + sequential number.
         var number = invoices.Finalize(invoice.Id);
-        Assert.Equal("Invoice00001", number);
+        Assert.Equal("00001", number);
         var stored = invoices.Get(invoice.Id);
         Assert.Equal(InvoiceStatus.Finalized, stored.Status);
         var snapshot = Assert.Single(stored.Taxes);
@@ -112,7 +112,7 @@ public class EndToEndTests
         var second = new Invoice { CustomerId = gstPstCustomer.Id, InvoiceDate = new DateOnly(2026, 11, 27) };
         second.Lines.Add(new InvoiceLine { Description = "Dev work", Quantity = 1m, UnitPrice = 200m });
         invoices.Add(second);
-        Assert.Equal("Invoice00002", invoices.Finalize(second.Id));
+        Assert.Equal("00002", invoices.Finalize(second.Id));
         var secondStored = invoices.Get(second.Id);
         Assert.Equal(["GST", "PST"], secondStored.Taxes.Select(t => t.Name));
 
@@ -268,10 +268,10 @@ public class EndToEndTests
 
         var stored = new SqliteInvoiceRepository(db).Get(invoiceId)!;
         Assert.Equal(InvoiceStatus.Finalized, stored.Status);
-        Assert.Equal("Invoice00001", stored.Number);
+        Assert.Equal("00001", stored.Number);
         var year = DateTime.Today.Year.ToString();
         Assert.Equal(
-            new[] { "tag-invoiced", "tag-Invoice00001", "tag-" + year }.OrderBy(t => t),
+            new[] { "tag-invoiced", "tag-00001", "tag-" + year }.OrderBy(t => t),
             mock.EntryTags["e1"].OrderBy(t => t));
         Assert.Contains("Tagged 1 solidtime entry", vm.StatusMessage);
 

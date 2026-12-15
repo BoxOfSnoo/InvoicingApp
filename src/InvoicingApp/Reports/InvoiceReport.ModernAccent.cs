@@ -17,7 +17,7 @@ public static partial class InvoiceReport
         {
             ColoredHeaderBand(column, data,
                 background: Colors.Blue.Accent1, bandPadding: 16, nameFontSize: 18, addressFontColor: Colors.White,
-                numberPrefix: "Invoice ", numberDraftFallback: "(draft)", numberFontSize: 16, numberIsBold: false, numberFontColor: Colors.White);
+                numberDraftFallback: "(draft)", numberFontSize: 16, numberIsBold: false, numberFontColor: Colors.White);
 
             column.Item().PaddingVertical(12).Row(row =>
             {

@@ -72,7 +72,8 @@ public sealed class Invoice
     public DateOnly InvoiceDate { get; set; }
     public string Notes { get; set; } = "";
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Draft;
-    /// <summary>Assigned at finalization, e.g. Invoice00042. Null while draft.</summary>
+    /// <summary>Assigned at finalization as bare five-digit digits, e.g. 00042 — the "Invoice"
+    /// prefix is display-only (PDF themes, export filenames). Null while draft.</summary>
     public string? Number { get; set; }
     public DateOnly? PaymentDate { get; set; }
     /// <summary>Per-tax snapshot taken at finalization (name, rate, registration). Empty while draft.</summary>
@@ -86,7 +87,7 @@ public sealed class InvoiceHistoryEntry
     public int Id { get; set; }
     public int InvoiceId { get; set; }
     public required string Number { get; set; } = "";
-    /// <summary>Comma-separated solidtime tags finalization applies to the number, e.g. "invoiced,Invoice00042,2026".</summary>
+    /// <summary>Comma-separated solidtime tags finalization applies to the number, e.g. "invoiced,00042,2026".</summary>
     public string Tags { get; set; } = "";
     public DateOnly RetiredAt { get; set; }
 }

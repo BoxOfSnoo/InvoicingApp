@@ -70,3 +70,22 @@ The Modern Accent invoice theme SHALL show the business profile's address inside
 #### Scenario: Theme preview matches the export
 - **WHEN** the Settings theme preview renders a Modern Accent sample invoice
 - **THEN** the preview's header band includes the sample business address, matching the exported PDF
+
+### Requirement: Invoice numbers are displayed with the Invoice prefix
+Stored invoice numbers are bare digits. Every presentation of a number SHALL add the `Invoice` prefix: PDF themes render it as "Invoice <number>" (with a space), and export save-dialog filenames use "Invoice<number>" (no space). Numbers that already carry the prefix (legacy rows stored before bare-number storage) SHALL be presented as-is and never double-prefixed. Excel exports show the stored number as-is.
+
+#### Scenario: PDF shows the prefixed number
+- **WHEN** an invoice stored with bare number 00042 is exported to PDF
+- **THEN** the theme renders "Invoice 00042"
+
+#### Scenario: Filename carries the prefix without a space
+- **WHEN** the export save dialog suggests a filename for finalized invoice 00042
+- **THEN** it suggests "Invoice00042.pdf"
+
+#### Scenario: Legacy numbers are not double-prefixed
+- **WHEN** an invoice stored as "Invoice00031" is exported
+- **THEN** the PDF shows "Invoice00031" and the filename is "Invoice00031.pdf"
+
+#### Scenario: Excel shows the stored number
+- **WHEN** an invoice stored with bare number 00042 is exported to Excel
+- **THEN** the number cell shows "00042"

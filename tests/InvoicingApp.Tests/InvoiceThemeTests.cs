@@ -35,7 +35,7 @@ public class InvoiceThemeTests
     {
         var invoice = new Invoice
         {
-            Number = "Invoice00001",
+            Number = "00001",
             InvoiceDate = new DateOnly(2026, 11, 27),
             Lines =
             {

@@ -40,23 +40,23 @@ The system SHALL compute and display subtotal, one tax total per tax selected by
 - **THEN** the tax totals are 5.00 and 7.00, and the grand total is 112.00
 
 ### Requirement: Finalization assigns an immutable invoice number
-The system SHALL assign an invoice number at finalization: `Invoice` plus the draft's stored number left-padded to five digits when one is set, otherwise `Invoice` plus the counter's next number zero-padded to five digits (e.g. Invoice00042). Finalization SHALL be refused with a warning naming the number when the number being assigned is already used by a stored invoice; the invoice SHALL remain a draft with no state changed.
+The system SHALL assign an invoice number at finalization as bare digits: the draft's stored number left-padded to five digits when one is set, otherwise the counter's next number zero-padded to five digits (e.g. 00042). The `Invoice` prefix is display-only (PDF themes and export filenames) and SHALL NOT be stored. Finalization SHALL be refused with a warning naming the number when the number being assigned is already used by a stored invoice; the invoice SHALL remain a draft with no state changed.
 
 #### Scenario: Sequential numbering
-- **WHEN** Invoice00042 is finalized and then another draft is finalized
-- **THEN** the next invoice is numbered Invoice00043
+- **WHEN** 00042 is finalized and then another draft is finalized
+- **THEN** the next invoice is numbered 00043
 
 #### Scenario: Preset number is used at finalization
 - **WHEN** a draft stored with number "2026-042" is finalized
-- **THEN** the invoice is finalized as "Invoice2026-042"
+- **THEN** the invoice is finalized as "2026-042"
 
 #### Scenario: Short preset number is padded
 - **WHEN** a draft stored with number "42" is finalized
-- **THEN** the invoice is finalized as Invoice00042
+- **THEN** the invoice is finalized as 00042
 
 #### Scenario: Number already used refuses finalization
-- **WHEN** a draft stored with number "00042" is finalized and a stored invoice already holds Invoice00042
-- **THEN** finalization is refused with a warning naming Invoice00042, and the invoice remains a draft
+- **WHEN** a draft stored with number "00042" is finalized and a stored invoice already holds 00042
+- **THEN** finalization is refused with a warning naming 00042, and the invoice remains a draft
 
 ### Requirement: Finalized invoices are locked but reopenable
 Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft, and reopening SHALL release the number, retiring it permanently. The system SHALL ask for confirmation before reopening, and the confirmation SHALL state that the invoice number will be retired and never reused. Declining or closing the confirmation SHALL leave the invoice unchanged.

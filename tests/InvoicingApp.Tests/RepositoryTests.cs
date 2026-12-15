@@ -374,7 +374,7 @@ public sealed class RepositoryTests : IDisposable
 
         var suggestion = Invoices.SuggestedInvoiceNumber();
         Assert.Equal("01042", suggestion);
-        Assert.Equal("Invoice" + suggestion, Invoices.Finalize(invoice.Id));
+        Assert.Equal(suggestion, Invoices.Finalize(invoice.Id));
     }
 
     [Fact]
@@ -384,8 +384,8 @@ public sealed class RepositoryTests : IDisposable
         var first = NewDraft(customer.Id);
         var second = NewDraft(customer.Id);
 
-        Assert.Equal("Invoice00001", Invoices.Finalize(first.Id));
-        Assert.Equal("Invoice00002", Invoices.Finalize(second.Id));
+        Assert.Equal("00001", Invoices.Finalize(first.Id));
+        Assert.Equal("00002", Invoices.Finalize(second.Id));
         Assert.Equal(3, Settings.Get().NextInvoiceNumber);
     }
 
@@ -396,7 +396,7 @@ public sealed class RepositoryTests : IDisposable
         Settings.SetNextInvoiceNumber(1042);
 
         var invoice = NewDraft(customer.Id);
-        Assert.Equal("Invoice01042", Invoices.Finalize(invoice.Id));
+        Assert.Equal("01042", Invoices.Finalize(invoice.Id));
         Assert.Equal(1043, Settings.Get().NextInvoiceNumber);
     }
 
@@ -415,7 +415,7 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
-    public void Finalize_PresetNumber_GetsInvoicePrefixAndCounterUnchanged()
+    public void Finalize_PresetNumber_StoredAsIsAndCounterUnchanged()
     {
         var customer = NewCustomer("Acme");
         Settings.SetNextInvoiceNumber(1042);
@@ -423,7 +423,7 @@ public sealed class RepositoryTests : IDisposable
         invoice.Number = "2026-042";
         Invoices.Update(invoice);
 
-        Assert.Equal("Invoice2026-042", Invoices.Finalize(invoice.Id));
+        Assert.Equal("2026-042", Invoices.Finalize(invoice.Id));
         Assert.Equal(1042, Settings.Get().NextInvoiceNumber);
         Assert.Equal("01042", Invoices.SuggestedInvoiceNumber());
     }
@@ -436,7 +436,7 @@ public sealed class RepositoryTests : IDisposable
         invoice.Number = "42";
         Invoices.Update(invoice);
 
-        Assert.Equal("Invoice00042", Invoices.Finalize(invoice.Id));
+        Assert.Equal("00042", Invoices.Finalize(invoice.Id));
         Assert.Equal(1, Settings.Get().NextInvoiceNumber); // counter untouched by presets
     }
 
@@ -452,7 +452,7 @@ public sealed class RepositoryTests : IDisposable
         Invoices.Update(second);
 
         var ex = Assert.Throws<InvalidOperationException>(() => Invoices.Finalize(second.Id));
-        Assert.Contains("Invoice00001", ex.Message);
+        Assert.Contains("00001", ex.Message);
         var reloaded = Invoices.Get(second.Id)!;
         Assert.Equal(InvoiceStatus.Draft, reloaded.Status);
         Assert.Equal("00001", reloaded.Number); // refused finalize changed nothing
@@ -476,7 +476,7 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal("HST", tax.Name);
         Assert.Equal(0.13m, tax.Rate);
         Assert.Equal("RT0001", tax.Registration);
-        Assert.Equal("Invoice00001", stored.Number);
+        Assert.Equal("00001", stored.Number);
     }
 
     [Fact]
@@ -509,7 +509,7 @@ public sealed class RepositoryTests : IDisposable
         Assert.Empty(stored.Taxes);
 
         var number = Invoices.Finalize(invoice.Id);
-        Assert.Equal("Invoice00002", number); // next number, not the released one
+        Assert.Equal("00002", number); // next number, not the released one
     }
 
     [Fact]
@@ -532,13 +532,13 @@ public sealed class RepositoryTests : IDisposable
     {
         var customer = NewCustomer("Acme");
         var invoice = NewDraft(customer.Id);
-        Invoices.Finalize(invoice.Id); // Invoice00001, dated 2026-05-08
+        Invoices.Finalize(invoice.Id); // 00001, dated 2026-05-08
 
         Invoices.Reopen(invoice.Id);
 
         var entry = Assert.Single(Invoices.GetHistory(invoice.Id));
-        Assert.Equal("Invoice00001", entry.Number);
-        Assert.Equal("invoiced,Invoice00001,2026", entry.Tags);
+        Assert.Equal("00001", entry.Number);
+        Assert.Equal("invoiced,00001,2026", entry.Tags);
         Assert.Equal(DateOnly.FromDateTime(DateTime.Today), entry.RetiredAt);
     }
 
@@ -547,14 +547,14 @@ public sealed class RepositoryTests : IDisposable
     {
         var customer = NewCustomer("Acme");
         var invoice = NewDraft(customer.Id);
-        Invoices.Finalize(invoice.Id); // Invoice00001
+        Invoices.Finalize(invoice.Id); // 00001
         Invoices.Reopen(invoice.Id);
-        Invoices.Finalize(invoice.Id); // Invoice00002
+        Invoices.Finalize(invoice.Id); // 00002
         Invoices.Reopen(invoice.Id);
 
         // A fresh repository over the same database file sees the persisted history.
         var reopened = new SqliteInvoiceRepository(_db);
-        Assert.Equal(["Invoice00001", "Invoice00002"], reopened.GetHistory(invoice.Id).Select(h => h.Number));
+        Assert.Equal(["00001", "00002"], reopened.GetHistory(invoice.Id).Select(h => h.Number));
 
         reopened.Delete(invoice.Id);
         Assert.Empty(reopened.GetHistory(invoice.Id));
