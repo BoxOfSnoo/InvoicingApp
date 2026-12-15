@@ -10,6 +10,7 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
     private readonly FakeCustomerRepository _customers;
     private readonly ITaxRepository? _taxes;
     private readonly List<Invoice> _invoices = [];
+    private readonly List<InvoiceHistoryEntry> _history = [];
     private int _nextId = 1;
 
     public Func<int, bool>? NumberCollision { get; set; }
@@ -56,6 +57,7 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         if (invoice.Status != InvoiceStatus.Draft)
             throw new InvalidOperationException("Only draft invoices can be deleted.");
         _invoices.Remove(invoice);
+        _history.RemoveAll(h => h.InvoiceId == id);
     }
 
     public string Finalize(int id)
@@ -98,8 +100,22 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
         var invoice = Get(id) ?? throw new InvalidOperationException($"No invoice {id}");
         if (invoice.Status != InvoiceStatus.Finalized)
             throw new InvalidOperationException("Only finalized invoices can be reopened.");
+        var retired = invoice.Number;
         invoice.Status = InvoiceStatus.Draft;
         invoice.Number = null;
         invoice.Taxes = [];
+        if (retired is not null)
+            _history.Add(new InvoiceHistoryEntry
+            {
+                Id = _history.Count + 1,
+                InvoiceId = id,
+                Number = retired,
+                // shortcut: tag rule mirrors InvoiceListViewModel.TagSolidtimeEntriesAsync; keep both in sync.
+                Tags = $"invoiced,{retired},{invoice.InvoiceDate.Year}",
+                RetiredAt = DateOnly.FromDateTime(DateTime.Today),
+            });
     }
+
+    public IReadOnlyList<InvoiceHistoryEntry> GetHistory(int invoiceId) =>
+        _history.Where(h => h.InvoiceId == invoiceId).ToList();
 }

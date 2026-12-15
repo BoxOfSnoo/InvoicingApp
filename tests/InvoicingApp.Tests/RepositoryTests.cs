@@ -528,6 +528,39 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Reopen_RecordsRetiredNumberWithTagsAndDate()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id);
+        Invoices.Finalize(invoice.Id); // Invoice00001, dated 2026-05-08
+
+        Invoices.Reopen(invoice.Id);
+
+        var entry = Assert.Single(Invoices.GetHistory(invoice.Id));
+        Assert.Equal("Invoice00001", entry.Number);
+        Assert.Equal("invoiced,Invoice00001,2026", entry.Tags);
+        Assert.Equal(DateOnly.FromDateTime(DateTime.Today), entry.RetiredAt);
+    }
+
+    [Fact]
+    public void History_SurvivesReload_Accumulates_AndDeletedWithInvoice()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id);
+        Invoices.Finalize(invoice.Id); // Invoice00001
+        Invoices.Reopen(invoice.Id);
+        Invoices.Finalize(invoice.Id); // Invoice00002
+        Invoices.Reopen(invoice.Id);
+
+        // A fresh repository over the same database file sees the persisted history.
+        var reopened = new SqliteInvoiceRepository(_db);
+        Assert.Equal(["Invoice00001", "Invoice00002"], reopened.GetHistory(invoice.Id).Select(h => h.Number));
+
+        reopened.Delete(invoice.Id);
+        Assert.Empty(reopened.GetHistory(invoice.Id));
+    }
+
+    [Fact]
     public void MarkPaid_RequiresFinalizedAndRecordsDate()
     {
         var customer = NewCustomer("Acme");

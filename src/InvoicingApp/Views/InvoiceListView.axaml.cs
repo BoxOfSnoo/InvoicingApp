@@ -166,6 +166,13 @@ public partial class InvoiceListView : UserControl
         vm.MarkPaidCommand.Execute(null);
     }
 
+    private async void OnReopenInvoice(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InvoiceListViewModel vm || vm.SelectedInvoice is not { Number: { } number }) return;
+        if (!await ConfirmAsync($"Reopen this invoice? The number {number} will be retired and never reused.")) return;
+        vm.ReopenInvoiceCommand.Execute(null);
+    }
+
     private void SetAddSectionsVisible(bool visible)
     {
         AddHint.IsVisible = !visible;

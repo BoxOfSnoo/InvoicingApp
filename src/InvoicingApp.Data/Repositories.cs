@@ -212,6 +212,7 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
     private sealed record InvoiceRow(long Id, long CustomerId, string InvoiceDate, string Notes, string Status, string? Number, string? PaymentDate);
     private sealed record LineRow(long InvoiceId, long Id, string Description, string Quantity, string UnitPrice, long Level, string Kind, string? Date, string Ref, string? SolidtimeEntryId);
     private sealed record InvoiceTaxRow(long InvoiceId, long Position, string Name, string Rate, string Registration);
+    private sealed record HistoryRow(long Id, long InvoiceId, string Number, string Tags, string RetiredAt);
 
     private const string Select = """
         SELECT id AS Id, customer_id AS CustomerId, invoice_date AS InvoiceDate, notes AS Notes,
@@ -341,7 +342,7 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             new { id, date = paymentDate.ToString("yyyy-MM-dd") });
     }
 
-    /// <summary>Reverse of Finalize: back to draft, number released, tax snapshot dropped.</summary>
+    /// <summary>Reverse of Finalize: back to draft, number retired into invoice history, tax snapshot dropped.</summary>
     public void Reopen(int id)
     {
         using var connection = db.Open();
@@ -351,6 +352,19 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             var status = connection.ExecuteScalar<string?>("SELECT status FROM invoices WHERE id = $id", new { id }, transaction)
                 ?? throw new InvalidOperationException("Invoice not found.");
             if (status != "finalized") throw new InvalidOperationException("Only finalized invoices can be reopened.");
+            var (number, invoiceDate) = connection.QuerySingle<(string Number, string InvoiceDate)>(
+                "SELECT number AS Number, invoice_date AS InvoiceDate FROM invoices WHERE id = $id AND status = 'finalized'", new { id }, transaction);
+            // shortcut: tag rule mirrors InvoiceListViewModel.TagSolidtimeEntriesAsync; keep both in sync.
+            var tags = $"invoiced,{number},{DateOnly.Parse(invoiceDate, CultureInfo.InvariantCulture).Year}";
+            connection.Execute(
+                "INSERT INTO invoice_history (invoice_id, number, tags, retired_at) VALUES ($invoiceId, $number, $tags, $retiredAt)",
+                new
+                {
+                    invoiceId = id,
+                    number,
+                    tags,
+                    retiredAt = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                }, transaction);
             connection.Execute("UPDATE invoices SET status = 'draft', number = NULL WHERE id = $id", new { id }, transaction);
             connection.Execute("DELETE FROM invoice_taxes WHERE invoice_id = $id", new { id }, transaction);
             transaction.Commit();
@@ -360,6 +374,23 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             transaction.Rollback();
             throw;
         }
+    }
+
+    public IReadOnlyList<InvoiceHistoryEntry> GetHistory(int invoiceId)
+    {
+        using var connection = db.Open();
+        return connection.Query<HistoryRow>(
+                "SELECT id AS Id, invoice_id AS InvoiceId, number AS Number, tags AS Tags, retired_at AS RetiredAt FROM invoice_history WHERE invoice_id = $invoiceId ORDER BY id",
+                new { invoiceId })
+            .Select(r => new InvoiceHistoryEntry
+            {
+                Id = (int)r.Id,
+                InvoiceId = (int)r.InvoiceId,
+                Number = r.Number,
+                Tags = r.Tags,
+                RetiredAt = DateOnly.Parse(r.RetiredAt, CultureInfo.InvariantCulture),
+            })
+            .ToList();
     }
 
     /// <summary>Bare five-digit digits (no Invoice prefix; Finalize adds it) — the number

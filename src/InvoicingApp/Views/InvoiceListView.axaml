@@ -55,6 +55,11 @@
       <!-- Toolbar anchored to the bottom edge; icons dim to gray while disabled. -->
       <StackPanel DockPanel.Dock="Bottom" Spacing="6">
         <TextBlock Text="{Binding StatusMessage}" Foreground="OrangeRed" TextWrapping="Wrap" />
+        <!-- Standing note for reopened invoices: retired numbers, dates, and leftover solidtime tags. -->
+        <Border Background="#14808080" BorderBrush="#EF6C00" BorderThickness="1" CornerRadius="6" Padding="8,6"
+                IsVisible="{Binding HasHistory}">
+          <TextBlock Text="{Binding HistoryNote}" TextWrapping="Wrap" />
+        </Border>
         <StackPanel Orientation="Horizontal" Spacing="4">
           <Button Command="{Binding SaveCommand}" IsEnabled="{Binding IsDraft}">
             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -80,7 +85,7 @@
               <TextBlock Text="Mark paid" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button Command="{Binding ReopenInvoiceCommand}" IsVisible="{Binding CanReopen}">
+          <Button Click="OnReopenInvoice" IsVisible="{Binding CanReopen}">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
                     Stroke="{Binding CanReopen, Converter={StaticResource EnabledColor}, ConverterParameter=#EF6C00}"

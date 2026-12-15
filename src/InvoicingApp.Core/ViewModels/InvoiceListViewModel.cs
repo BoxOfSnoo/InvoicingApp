@@ -34,6 +34,13 @@ public partial class InvoiceListViewModel : ObservableObject
     /// <summary>Watermark hint: the number a blank draft's finalization would assign.</summary>
     [ObservableProperty] public partial string SuggestedNumber { get; set; } = "";
     [ObservableProperty] public partial string? StatusMessage { get; set; }
+    /// <summary>Boxed note above the action buttons: one line per retired number — number,
+    /// retirement date, and the solidtime tags left on the entries. Null while there is no history.</summary>
+    [ObservableProperty] public partial string? HistoryNote { get; set; }
+
+    public bool HasHistory => !string.IsNullOrEmpty(HistoryNote);
+
+    partial void OnHistoryNoteChanged(string? value) => OnPropertyChanged(nameof(HasHistory));
     [ObservableProperty] public partial InvoiceTotals? Totals { get; set; }
     /// <summary>Parsed clipboard data awaiting the column-mapping picker; the view
     /// shows the picker dialog while this is set.</summary>
@@ -143,6 +150,7 @@ public partial class InvoiceListViewModel : ObservableObject
                 InvoiceDate = DateTime.Today;
                 Notes = "";
                 NumberText = "";
+                HistoryNote = null;
                 OnPropertyChanged(nameof(SelectedCustomer));
             }
             else
@@ -150,6 +158,7 @@ public partial class InvoiceListViewModel : ObservableObject
                 InvoiceDate = value.InvoiceDate.ToDateTime(TimeOnly.MinValue);
                 Notes = value.Notes;
                 NumberText = value.Number?.Trim() ?? "";
+                LoadHistory(value);
                 // Populate the editor lines BEFORE LoadCustomers/SelectedCustomer: both reset
                 // SelectedCustomer, which recomputes totals and syncs the draft's lines from the
                 // editor collection. Syncing before population would swap in the previously
@@ -668,6 +677,9 @@ public partial class InvoiceListViewModel : ObservableObject
 
         StatusMessage = $"Reopened as draft; old number {released} is retired and will not be reused.";
         ReloadAndReselect(invoice.Id);
+        // Reopening is the one action that changes history; refresh it even when the
+        // reselection hands back the same invoice instance (no change notification).
+        LoadHistory(invoice);
     }
 
     [RelayCommand]
@@ -713,6 +725,15 @@ public partial class InvoiceListViewModel : ObservableObject
             ? $"Invoice{(string.IsNullOrWhiteSpace(invoice.Number) ? _invoiceRepository.SuggestedInvoiceNumber() : invoice.Number)}-draft"
             : invoice.Number ?? "";
         return $"{name}.{extension}";
+    }
+
+    private void LoadHistory(Invoice invoice)
+    {
+        var history = _invoiceRepository.GetHistory(invoice.Id);
+        HistoryNote = history.Count == 0
+            ? null
+            : string.Join("\n", history.Select(h =>
+                $"{h.Number} retired {h.RetiredAt:yyyy-MM-dd} — tags: {h.Tags.Replace(",", ", ")}"));
     }
 
     private void ReloadAndReselect(int id)

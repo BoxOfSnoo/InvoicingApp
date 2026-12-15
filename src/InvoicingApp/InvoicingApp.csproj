@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <Version>0.5.4</Version>
+    <Version>0.5.5</Version>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>

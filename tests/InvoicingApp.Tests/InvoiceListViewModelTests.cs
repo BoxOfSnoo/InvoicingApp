@@ -14,6 +14,7 @@ public class InvoiceListViewModelTests
         FakeInvoiceRepository Invoices,
         FakeCustomerRepository Customers,
         FakeBusinessProfileRepository Profile,
+        FakeTaxRepository Taxes,
         int HstId,
         FakeSolidtimeConnector Solidtime,
         FakeSettingsRepository Settings);
@@ -29,7 +30,7 @@ public class InvoiceListViewModelTests
         var solidtime = new FakeSolidtimeConnector();
         var settings = new FakeSettingsRepository();
         var vm = new InvoiceListViewModel(invoices, customers, profile, taxes, solidtime, settings);
-        return new Harness(vm, invoices, customers, profile, hstId, solidtime, settings);
+        return new Harness(vm, invoices, customers, profile, taxes, hstId, solidtime, settings);
     }
 
     private static (InvoiceListViewModel Vm, FakeInvoiceRepository Invoices, FakeCustomerRepository Customers, FakeBusinessProfileRepository Profile, int HstId) Create()
@@ -837,6 +838,40 @@ public class InvoiceListViewModelTests
 
         Assert.Equal(InvoiceStatus.Paid, invoices.Get(invoice.Id).Status);
         Assert.NotNull(vm.StatusMessage);
+    }
+
+    [Fact]
+    public void ReopenInvoice_PopulatesHistoryNote()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoices.Finalize(invoice.Id);
+        vm.SelectedInvoice = invoice;
+        Assert.False(vm.HasHistory);
+
+        vm.ReopenInvoiceCommand.Execute(null);
+
+        Assert.True(vm.HasHistory);
+        Assert.Contains("Invoice00001", vm.HistoryNote);
+        Assert.Contains("invoiced, Invoice00001, 2026", vm.HistoryNote);
+    }
+
+    [Fact]
+    public void HistoryNote_SurvivesVmRebuild_OverSameRepository()
+    {
+        var h = CreateHarness();
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        h.Invoices.Finalize(invoice.Id);
+
+        h.Vm.SelectedInvoice = invoice;
+        Assert.False(h.Vm.HasHistory);
+
+        h.Invoices.Reopen(invoice.Id);
+        var rebuilt = new InvoiceListViewModel(h.Invoices, h.Customers, h.Profile, h.Taxes, h.Solidtime, h.Settings);
+        rebuilt.SelectedInvoice = invoice;
+
+        Assert.True(rebuilt.HasHistory);
+        Assert.Contains("Invoice00001", rebuilt.HistoryNote);
     }
 
     [Fact]

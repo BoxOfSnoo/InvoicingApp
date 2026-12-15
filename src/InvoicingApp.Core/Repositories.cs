@@ -52,8 +52,12 @@ public interface IInvoiceRepository
     /// <summary>Throws when the invoice is not finalized.</summary>
     void MarkPaid(int id, DateOnly paymentDate);
 
-    /// <summary>Reverse of Finalize: back to draft, number released, tax snapshot dropped.</summary>
+    /// <summary>Reverse of Finalize: back to draft, number retired into the invoice's
+    /// numbering history, tax snapshot dropped.</summary>
     void Reopen(int id);
+
+    /// <summary>Numbers retired by reopening, oldest first.</summary>
+    IReadOnlyList<InvoiceHistoryEntry> GetHistory(int invoiceId);
 }
 
 public interface ISettingsRepository

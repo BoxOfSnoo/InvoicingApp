@@ -80,6 +80,17 @@ public sealed class Invoice
     public List<InvoiceLine> Lines { get; set; } = [];
 }
 
+/// <summary>One retired invoice number, recorded when a finalized invoice is reopened.</summary>
+public sealed class InvoiceHistoryEntry
+{
+    public int Id { get; set; }
+    public int InvoiceId { get; set; }
+    public required string Number { get; set; } = "";
+    /// <summary>Comma-separated solidtime tags finalization applies to the number, e.g. "invoiced,Invoice00042,2026".</summary>
+    public string Tags { get; set; } = "";
+    public DateOnly RetiredAt { get; set; }
+}
+
 /// <summary>Kind of an invoice line: normal (priced), note (comment, no amounts), subtotal (running-total display with an overline).</summary>
 public enum LineKind
 {
