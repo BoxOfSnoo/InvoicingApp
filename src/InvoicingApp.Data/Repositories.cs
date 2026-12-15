@@ -355,7 +355,11 @@ public sealed class SqliteInvoiceRepository(SqliteDatabase db) : IInvoiceReposit
             var (number, invoiceDate) = connection.QuerySingle<(string Number, string InvoiceDate)>(
                 "SELECT number AS Number, invoice_date AS InvoiceDate FROM invoices WHERE id = $id AND status = 'finalized'", new { id }, transaction);
             // shortcut: tag rule mirrors InvoiceListViewModel.TagSolidtimeEntriesAsync; keep both in sync.
-            var tags = $"invoiced,{number},{DateOnly.Parse(invoiceDate, CultureInfo.InvariantCulture).Year}";
+            // Tags only make sense for invoices that reference solidtime entries; otherwise store none.
+            var hasSolidtime = connection.ExecuteScalar<long>(
+                "SELECT COUNT(*) FROM invoice_lines WHERE invoice_id = $id AND solidtime_entry_id IS NOT NULL AND solidtime_entry_id <> ''",
+                new { id }, transaction) > 0;
+            var tags = hasSolidtime ? $"invoiced,{number},{DateOnly.Parse(invoiceDate, CultureInfo.InvariantCulture).Year}" : "";
             connection.Execute(
                 "INSERT INTO invoice_history (invoice_id, number, tags, retired_at) VALUES ($invoiceId, $number, $tags, $retiredAt)",
                 new

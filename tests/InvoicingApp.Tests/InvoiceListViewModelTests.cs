@@ -853,6 +853,21 @@ public class InvoiceListViewModelTests
 
         Assert.True(vm.HasHistory);
         Assert.Contains("00001", vm.HistoryNote);
+        Assert.DoesNotContain("tags", vm.HistoryNote); // no solidtime reference -> no tag info
+    }
+
+    [Fact]
+    public void ReopenInvoice_ShowsTags_WhenInvoiceHasSolidtimeEntries()
+    {
+        var (vm, invoices, customers, _, _) = Create();
+        var invoice = CreateDraft(customers, invoices);
+        invoice.Lines.Add(new InvoiceLine { Description = "Work", Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
+        invoices.Finalize(invoice.Id); // 00001
+        vm.SelectedInvoice = invoice;
+
+        vm.ReopenInvoiceCommand.Execute(null);
+
+        Assert.True(vm.HasHistory);
         Assert.Contains("invoiced, 00001, 2026", vm.HistoryNote);
     }
 

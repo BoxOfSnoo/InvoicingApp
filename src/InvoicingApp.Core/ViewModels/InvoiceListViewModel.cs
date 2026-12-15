@@ -732,10 +732,14 @@ public partial class InvoiceListViewModel : ObservableObject
     private void LoadHistory(Invoice invoice)
     {
         var history = _invoiceRepository.GetHistory(invoice.Id);
+        // Tag info is only relevant for invoices that reference solidtime entries; hide it otherwise
+        // (also covers history rows written before tags became conditional).
+        var showTags = invoice.Lines.Any(l => l.SolidtimeEntryId is { Length: > 0 });
         HistoryNote = history.Count == 0
             ? null
-            : string.Join("\n", history.Select(h =>
-                $"{h.Number} retired {h.RetiredAt:yyyy-MM-dd} — tags: {h.Tags.Replace(",", ", ")}"));
+            : string.Join("\n", history.Select(h => showTags && h.Tags != ""
+                ? $"{h.Number} retired {h.RetiredAt:yyyy-MM-dd} — tags: {h.Tags.Replace(",", ", ")}"
+                : $"{h.Number} retired {h.RetiredAt:yyyy-MM-dd}"));
     }
 
     private void ReloadAndReselect(int id)

@@ -111,7 +111,10 @@ public sealed class FakeInvoiceRepository : IInvoiceRepository
                 InvoiceId = id,
                 Number = retired,
                 // shortcut: tag rule mirrors InvoiceListViewModel.TagSolidtimeEntriesAsync; keep both in sync.
-                Tags = $"invoiced,{retired},{invoice.InvoiceDate.Year}",
+                // Tags only make sense for invoices that reference solidtime entries; otherwise store none.
+                Tags = invoice.Lines.Any(l => !string.IsNullOrWhiteSpace(l.SolidtimeEntryId))
+                    ? $"invoiced,{retired},{invoice.InvoiceDate.Year}"
+                    : "",
                 RetiredAt = DateOnly.FromDateTime(DateTime.Today),
             });
     }

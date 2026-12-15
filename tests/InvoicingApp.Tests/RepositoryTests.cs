@@ -531,8 +531,10 @@ public sealed class RepositoryTests : IDisposable
     public void Reopen_RecordsRetiredNumberWithTagsAndDate()
     {
         var customer = NewCustomer("Acme");
-        var invoice = NewDraft(customer.Id);
-        Invoices.Finalize(invoice.Id); // 00001, dated 2026-05-08
+        var invoice = NewDraft(customer.Id, ("Work", 1, 10));
+        invoice.Lines[0].SolidtimeEntryId = "entry-1";
+        Invoices.Update(invoice);
+        Invoices.Finalize(invoice.Id); // 00001
 
         Invoices.Reopen(invoice.Id);
 
@@ -540,6 +542,20 @@ public sealed class RepositoryTests : IDisposable
         Assert.Equal("00001", entry.Number);
         Assert.Equal("invoiced,00001,2026", entry.Tags);
         Assert.Equal(DateOnly.FromDateTime(DateTime.Today), entry.RetiredAt);
+    }
+
+    [Fact]
+    public void Reopen_WithoutSolidtimeEntries_RecordsNoTags()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id, ("Dev", 10m, 85m));
+        Invoices.Finalize(invoice.Id); // 00001
+
+        Invoices.Reopen(invoice.Id);
+
+        var entry = Assert.Single(Invoices.GetHistory(invoice.Id));
+        Assert.Equal("00001", entry.Number);
+        Assert.Equal("", entry.Tags);
     }
 
     [Fact]
