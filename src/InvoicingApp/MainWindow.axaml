@@ -10,25 +10,25 @@
         <local:GeometryStringConverter x:Key="GeometryString" />
     </Window.Resources>
     <DockPanel>
-        <StackPanel DockPanel.Dock="Left" Width="180" Margin="8">
-            <ListBox ItemsSource="{Binding NavItems}"
+        <DockPanel DockPanel.Dock="Left" Width="180" Margin="8" LastChildFill="False">
+            <ListBox DockPanel.Dock="Top" ItemsSource="{Binding NavItems}"
                      SelectedItem="{Binding SelectedNavItem, Mode=OneWay}"
                      SelectionChanged="OnNavSelectionChanged">
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:NavItem">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="4">
-                        <Path Width="24" Height="24" Stretch="Uniform"
-                              StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
-                              Stroke="{Binding $parent[ListBoxItem].Foreground, FallbackValue=Gray}"
-                              Data="{Binding Icon, Converter={StaticResource GeometryString}}" />
-                        <TextBlock Text="{Binding Title}" FontSize="16" VerticalAlignment="Center" />
-                    </StackPanel>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:NavItem">
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="4">
+                            <Path Width="24" Height="24" Stretch="Uniform"
+                                 StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                                 Stroke="{Binding $parent[ListBoxItem].Foreground, FallbackValue=Gray}"
+                                 Data="{Binding Icon, Converter={StaticResource GeometryString}}" />
+                            <TextBlock Text="{Binding Title}" FontSize="16" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock Text="{Binding Version}" FontSize="11" Opacity="0.6"
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" FontSize="11" Opacity="0.6"
                        HorizontalAlignment="Center" Margin="0,8,0,0" />
-        </StackPanel>
+        </DockPanel>
         <ContentControl Content="{Binding SelectedNavItem.Page}" Margin="16" />
     </DockPanel>
 </Window>
