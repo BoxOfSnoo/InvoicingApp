@@ -31,6 +31,9 @@ public partial class MainWindowViewModel(
     /// <summary>Window title carrying the open database path, so it is always visible.</summary>
     public string WindowTitle => $"InvoicingApp — {settings.DatabasePath}";
 
+    /// <summary>Version shown by the sidebar's small label; same source as the About page.</summary>
+    public string Version => about.Version;
+
     partial void OnSelectedNavItemChanged(NavItem? value)
     {
         // Each visit re-pulls data possibly edited on another page: reports re-run so
