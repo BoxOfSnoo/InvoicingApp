@@ -10,8 +10,10 @@
         <local:GeometryStringConverter x:Key="GeometryString" />
     </Window.Resources>
     <DockPanel>
-        <DockPanel DockPanel.Dock="Left" Width="180" Margin="8" LastChildFill="False">
-            <ListBox DockPanel.Dock="Top" ItemsSource="{Binding NavItems}"
+        <DockPanel DockPanel.Dock="Left" Width="180" LastChildFill="False"
+                   Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+            <ListBox DockPanel.Dock="Top" Background="Transparent"
+                     ItemsSource="{Binding NavItems}"
                      SelectedItem="{Binding SelectedNavItem, Mode=OneWay}"
                      SelectionChanged="OnNavSelectionChanged">
                 <ListBox.ItemTemplate>
