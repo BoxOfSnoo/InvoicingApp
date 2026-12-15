@@ -92,7 +92,7 @@ public partial class SettingsView : UserControl
         var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Backup database",
-            SuggestedFileName = "invoices-backup.db",
+            SuggestedFileName = $"invoices-backup-{DateTime.Now:yyyy-MM-dd}.db",
             FileTypeChoices = [new FilePickerFileType("SQLite database") { Patterns = ["*.db"] }],
         });
         if (file is null) return;
