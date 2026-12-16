@@ -59,7 +59,7 @@ The system SHALL assign an invoice number at finalization as bare digits: the dr
 - **THEN** finalization is refused with a warning naming 00042, and the invoice remains a draft
 
 ### Requirement: Finalized invoices are locked but reopenable
-Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft, and reopening SHALL release the number, retiring it permanently. The system SHALL ask for confirmation before reopening, and the confirmation SHALL state that the invoice number will be retired and never reused. Declining or closing the confirmation SHALL leave the invoice unchanged.
+Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft, and reopening SHALL release the number, recording it in the invoice's numbering history. The system SHALL ask for confirmation before reopening, and the confirmation SHALL state that the invoice number will be retired into the invoice's history. A retired number MAY be reassigned manually by entering it as a draft's preset number, except that a number held by a paid invoice SHALL never be reassigned. Declining or closing the confirmation SHALL leave the invoice unchanged.
 
 #### Scenario: Edit finalized invoice
 - **WHEN** the user attempts to edit lines of a finalized invoice
@@ -80,6 +80,14 @@ Finalized invoices SHALL NOT allow line edits, but SHALL be reopenable to draft,
 #### Scenario: Paid invoices are not reopenable
 - **WHEN** the user attempts to reopen a paid invoice
 - **THEN** reopening is refused and the invoice stays paid with its payment date
+
+#### Scenario: A paid invoice's number is never reassigned
+- **WHEN** a draft stored with number 00042 is finalized and a paid invoice already holds 00042
+- **THEN** finalization is refused with a warning naming 00042, and the draft remains a draft
+
+#### Scenario: A retired number may be reassigned
+- **WHEN** a finalized invoice holding 00042 is reopened (00042 retired into history) and a new draft stored with number 00042 is finalized
+- **THEN** the draft finalizes as 00042 and both history entries remain recorded
 
 ### Requirement: Reopening records numbering history
 When an invoice is reopened, the system SHALL record the retired number, the retirement date, and the solidtime tags finalization applies to that number (`invoiced`, the number, the invoice year) in the invoice's numbering history. History SHALL persist across saves and reloads, SHALL hold one entry per retirement, and SHALL be removed together with the invoice.

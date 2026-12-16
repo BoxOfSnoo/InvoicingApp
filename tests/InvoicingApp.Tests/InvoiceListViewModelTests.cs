@@ -817,7 +817,7 @@ public class InvoiceListViewModelTests
         Assert.Null(stored.Number);
         Assert.True(vm.IsDraft);
         Assert.Contains("00001", vm.StatusMessage);
-        Assert.Contains("will not be reused", vm.StatusMessage);
+        Assert.Contains("retired into this invoice's history", vm.StatusMessage);
     }
 
     [Fact]
@@ -857,18 +857,34 @@ public class InvoiceListViewModelTests
     }
 
     [Fact]
-    public void ReopenInvoice_ShowsTags_WhenInvoiceHasSolidtimeEntries()
+    public void ReopenInvoice_ShowsTags_WhenInvoiceHasSolidtimeEntriesInApiMode()
     {
-        var (vm, invoices, customers, _, _) = Create();
-        var invoice = CreateDraft(customers, invoices);
+        var h = CreateHarness();
+        h.Settings.Stored.SolidtimeConnectionType = "api";
+        var invoice = CreateDraft(h.Customers, h.Invoices);
         invoice.Lines.Add(new InvoiceLine { Description = "Work", Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
-        invoices.Finalize(invoice.Id); // 00001
-        vm.SelectedInvoice = invoice;
+        h.Invoices.Finalize(invoice.Id); // 00001
+        h.Vm.SelectedInvoice = invoice;
 
-        vm.ReopenInvoiceCommand.Execute(null);
+        h.Vm.ReopenInvoiceCommand.Execute(null);
 
-        Assert.True(vm.HasHistory);
-        Assert.Contains("invoiced, 00001, 2026", vm.HistoryNote);
+        Assert.True(h.Vm.HasHistory);
+        Assert.Contains("invoiced, 00001, 2026", h.Vm.HistoryNote);
+    }
+
+    [Fact]
+    public void ReopenInvoice_HidesTags_InDatabaseMode()
+    {
+        var h = CreateHarness(); // default connection type: db — finalize never tags
+        var invoice = CreateDraft(h.Customers, h.Invoices);
+        invoice.Lines.Add(new InvoiceLine { Description = "Work", Quantity = 1, UnitPrice = 85, SolidtimeEntryId = "entry-1" });
+        h.Invoices.Finalize(invoice.Id); // 00001
+        h.Vm.SelectedInvoice = invoice;
+
+        h.Vm.ReopenInvoiceCommand.Execute(null);
+
+        Assert.True(h.Vm.HasHistory);
+        Assert.DoesNotContain("tags", h.Vm.HistoryNote);
     }
 
     [Fact]

@@ -28,4 +28,4 @@ If publish output looks wrong after csproj changes, delete `src/InvoicingApp/obj
 
 The app version in `src/InvoicingApp/InvoicingApp.csproj` (`<Version>`) uses the format `{YYYY}.{mm}.{increment}` — year, month, and a build counter that increments with each release.
 
-Determine the current date with a system date tool (e.g. `Get-Date` / `date`) before setting the version — never rely on the model's own sense of the date. When bumping, take the current year and month from the system date and increment the third segment by one.
+Determine the current date with a system date tool (e.g. `Get-Date` / `date`) before setting the version — never rely on the model's own sense of the date. When bumping, take the current year and month from the system date, reset the third segment to 1 when the month changes, and otherwise increment the third segment by one.

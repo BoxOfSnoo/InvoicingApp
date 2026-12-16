@@ -675,7 +675,7 @@ public partial class InvoiceListViewModel : ObservableObject
             return;
         }
 
-        StatusMessage = $"Reopened as draft; old number {released} is retired and will not be reused.";
+        StatusMessage = $"Reopened as draft; old number {released} is retired into this invoice's history.";
         ReloadAndReselect(invoice.Id);
         // Reopening is the one action that changes history; refresh it even when the
         // reselection hands back the same invoice instance (no change notification).
@@ -732,9 +732,11 @@ public partial class InvoiceListViewModel : ObservableObject
     private void LoadHistory(Invoice invoice)
     {
         var history = _invoiceRepository.GetHistory(invoice.Id);
-        // Tag info is only relevant for invoices that reference solidtime entries; hide it otherwise
-        // (also covers history rows written before tags became conditional).
-        var showTags = invoice.Lines.Any(l => l.SolidtimeEntryId is { Length: > 0 });
+        // Tag info reflects what API-mode finalization applies; direct/database mode never
+        // tags (spec: no tagging attempted), so hide it there as well as for invoices
+        // without solidtime references.
+        var showTags = SolidtimeDefaults.FromAppSettings(_settingsRepository.Get()).ConnectionMode == SolidtimeConnectionMode.Api
+            && invoice.Lines.Any(l => l.SolidtimeEntryId is { Length: > 0 });
         HistoryNote = history.Count == 0
             ? null
             : string.Join("\n", history.Select(h => showTags && h.Tags != ""

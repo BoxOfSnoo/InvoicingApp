@@ -169,7 +169,7 @@ public partial class InvoiceListView : UserControl
     private async void OnReopenInvoice(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not InvoiceListViewModel vm || vm.SelectedInvoice is not { Number: { } number }) return;
-        if (!await ConfirmAsync($"Reopen this invoice? The number {number} will be retired and never reused.")) return;
+        if (!await ConfirmAsync($"Reopen this invoice? The number {number} will be retired into this invoice's history.")) return;
         vm.ReopenInvoiceCommand.Execute(null);
     }
 

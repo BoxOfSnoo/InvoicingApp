@@ -460,6 +460,37 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Finalize_PresetNumberHeldByPaidInvoice_Refused()
+    {
+        var customer = NewCustomer("Acme");
+        var first = NewDraft(customer.Id);
+        Invoices.Finalize(first.Id); // 00001
+        Invoices.MarkPaid(first.Id, DateOnly.FromDateTime(DateTime.Today));
+
+        var second = NewDraft(customer.Id);
+        second.Number = "00001";
+        Invoices.Update(second);
+
+        Assert.Throws<InvalidOperationException>(() => Invoices.Finalize(second.Id));
+        Assert.Equal(InvoiceStatus.Draft, Invoices.Get(second.Id)!.Status);
+    }
+
+    [Fact]
+    public void Finalize_RetiredNumber_CanBeReassigned()
+    {
+        var customer = NewCustomer("Acme");
+        var invoice = NewDraft(customer.Id);
+        Invoices.Finalize(invoice.Id); // 00001
+        Invoices.Reopen(invoice.Id); // 00001 retired into history
+
+        var second = NewDraft(customer.Id);
+        second.Number = "00001";
+        Invoices.Update(second);
+
+        Assert.Equal("00001", Invoices.Finalize(second.Id)); // reassignment is allowed
+    }
+
+    [Fact]
     public void Finalize_SnapshotsSelectedTaxes()
     {
         var hst = NewTax("HST", 0.13m, "RT0001");
